@@ -1,0 +1,20 @@
+ticker,etf_name,category,underlying,latest_price,return_1y,volatility,sharpe_ratio,avg_volume,risk_level
+AUTOBEES.NS,Nippon India ETF Nifty Auto,Sectoral Auto,Nifty Auto Index,264.7,-3.57,20.43,-0.49,205521,High
+BANKBEES.NS,Nippon India ETF Nifty Bank BeES,Sectoral Banking,Nifty Bank Index,577.48,-1.55,16.2,-0.5,612935,High
+CPSEETF.NS,CPSE ETF (PSU Dividend Yield),Thematic PSU Equity,CPSE Index,88.65,-5.24,14.19,-0.83,804637,Medium
+GILT5YBEES.NS,Nippon India ETF Nifty 5 Year G-Sec,Debt Government Securities,5-Year Indian Sovereign G-Sec,65.26,3.24,3.55,-0.92,230416,Low
+GOLDBEES.NS,Nippon India ETF Gold BeES,Commodity Gold,Physical Gold 99.5% Purity,119.82,13.8,32.26,0.23,20715709,Medium
+HDFCGOLD.NS,HDFC Gold ETF,Commodity Gold,Physical Gold 99.5% Purity,124.24,14.18,32.46,0.24,4020022,Medium
+HDFCSML250.NS,HDFC Nifty Smallcap 250 ETF,Index Broad Market,Nifty Smallcap 250 Index,176.4,2.66,17.52,-0.22,1544075,Medium
+INFRABEES.NS,Nippon India ETF Nifty Infrastructure,Sectoral Infrastructure,Nifty Infrastructure Index,903.11,-5.82,14.58,-0.84,9125,Medium
+ITBEES.NS,Nippon India ETF Nifty IT,Sectoral IT & Tech,Nifty IT Index,34.12,-11.7,25.28,-0.72,11463091,High
+JUNIORBEES.NS,Nippon India ETF Nifty Next 50 Junior BeES,Index Broad Market,Nifty Next 50 Index,743.18,0.27,16.43,-0.38,372470,Medium
+LIQUIDBEES.NS,Nippon India ETF Liquid BeES,Debt Liquid / Overnight,Tri-Party Repo / CBLO Rates,1000.0,0.0,0.01,-6.5,4184947,Low
+MID150BEES.NS,Nippon India ETF Nifty Midcap 150,Index Broad Market,Nifty Midcap 150 Index,225.0,-0.41,16.46,-0.42,676327,Medium
+MOM50.NS,Motilal Oswal Nifty Midcap 50 ETF,Index Broad Market,Nifty Midcap 50 Index,242.02,-8.63,13.76,-1.1,6359,Medium
+MON100.NS,Motilal Oswal Nasdaq 100 ETF,Global Equity Index,NASDAQ 100 Index (US),310.9,33.3,27.54,0.97,865779,Medium
+NIFTYBEES.NS,Nippon India ETF Nifty 50 BeES,Index Broad Market,Nifty 50 Index,261.51,-8.59,12.82,-1.18,7384968,Medium
+PHARMABEES.NS,Nippon India ETF Nifty Pharma,Sectoral Healthcare,Nifty Pharma Index,26.53,17.29,13.83,0.78,4297019,Medium
+SETF10GILT.NS,SBI ETF 10 Year Gilt,Debt Government Securities,10-Year Indian Sovereign G-Sec,258.89,-0.06,4.95,-1.33,5701,Low
+SETFNIF50.NS,SBI Nifty 50 ETF,Index Broad Market,Nifty 50 Index,247.09,-8.63,12.62,-1.2,1007458,Medium
+SILVERBEES.NS,Nippon India ETF Silver BeES,Commodity Silver,Physical Silver 99.9% Purity,197.57,17.21,60.08,0.18,17524238,High

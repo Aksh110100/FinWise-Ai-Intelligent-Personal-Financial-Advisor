@@ -9,6 +9,7 @@ import { sendSuccess, sendError } from '../utils/response';
 import { GoalService } from '../services/goal.service';
 import { ReportService } from '../services/report.service';
 import { prisma } from '../config/prisma';
+import { mlService } from '../services/ml.service';
 
 export class SavingController {
   // ── POST /api/savings ────────────────────────────────────────────────────────
@@ -290,4 +291,70 @@ export class SavingController {
       return sendError(res, 'Internal server error generating report', 500);
     }
   }
+
+  // ── POST /api/savings/predict ───────────────────────────────────────────────
+  static async predictSavings(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.id;
+      const body = req.body || {};
+
+      // If income is not supplied or is 0, attempt auto-aggregation from DB for this user
+      let income = Number(body.income) || 0;
+      let rent = Number(body.rent) || 0;
+      let groceries = Number(body.groceries) || 0;
+      let insurance = Number(body.insurance) || 0;
+      let transport = Number(body.transport) || 0;
+      let eatingOut = Number(body.eating_out ?? body.eatingOut) || 0;
+      let entertainment = Number(body.entertainment) || 0;
+      let healthcare = Number(body.healthcare) || 0;
+      let utilities = Number(body.utilities) || 0;
+      let education = Number(body.education) || 0;
+      let miscellaneous = Number(body.miscellaneous) || 0;
+      const age = Number(body.age) || 30;
+      const occupation = body.occupation || 'salaried';
+
+      if (income === 0) {
+        // Compute last 30 days income
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const incomeAgg = await prisma.income.aggregate({
+          where: { userId, date: { gte: thirtyDaysAgo } },
+          _sum: { amount: true },
+        });
+        income = Number(incomeAgg._sum.amount || 0);
+
+        // If still 0, check all-time average or default
+        if (income === 0) {
+          const allIncomeAgg = await prisma.income.aggregate({
+            where: { userId },
+            _sum: { amount: true },
+          });
+          income = Number(allIncomeAgg._sum.amount || 50000);
+        }
+      }
+
+      const prediction = await mlService.predictSavings({
+        income,
+        age,
+        rent,
+        groceries,
+        insurance,
+        transport,
+        eating_out: eatingOut,
+        entertainment,
+        healthcare,
+        utilities,
+        education,
+        miscellaneous,
+        occupation,
+      });
+
+      return sendSuccess(res, { prediction });
+    } catch (error: any) {
+      console.error('predictSavings error:', error);
+      return sendError(res, error.message || 'Internal server error during savings prediction', 500);
+    }
+  }
 }
+

@@ -10,6 +10,7 @@ export const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().default('dev_refresh_secret_do_not_use_in_prod'),
   ACCESS_TOKEN_EXPIRES_IN: z.string().default('15m'),
   REFRESH_TOKEN_EXPIRES_IN: z.string().default('7d'),
+  ML_SERVICE_URL: z.string().url().default('http://localhost:8000'),
 });
 
 const _env = envSchema.safeParse(process.env);

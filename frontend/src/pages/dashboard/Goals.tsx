@@ -9,6 +9,7 @@ import {
   MoreHorizontal, X, AlertCircle, CheckCircle, ArrowRight, Sparkles, TrendingUp, Check
 } from 'lucide-react';
 import { initialGoals, goalAnalytics, aiInsight, Goal } from '../../data/goalsData';
+import { useGoals } from '../../hooks/useGoals';
 import '../../styles/goals.css';
 
 // --- Helpers ---
@@ -61,7 +62,8 @@ const CustomTooltip = ({ active, payload }: any) => {
 
 // --- Main Component ---
 export default function Goals() {
-  const [goals, setGoals] = useState<Goal[]>(initialGoals);
+  const { goals: apiGoals, loading, error: apiError, addGoal, updateGoal, deleteGoal: apiDeleteGoal, fetchGoals } = useGoals();
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'ON TRACK' | 'AT RISK' | 'COMPLETED'>('ALL');
   const [sortBy, setSortBy] = useState<'Target Date' | 'Progress' | 'Priority'>('Target Date');
   
@@ -72,6 +74,27 @@ export default function Goals() {
   
   const [isClosing, setIsClosing] = useState(false);
   const [successType, setSuccessType] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (apiGoals) {
+      if (apiGoals.length > 0) {
+        const mapped = apiGoals.map((g: any) => ({
+          id: g.id,
+          name: g.name,
+          category: (g.category as any) || 'Personal',
+          currentAmount: Number(g.savedAmount ?? g.currentAmount ?? 0),
+          targetAmount: Number(g.targetAmount),
+          monthlyContribution: g.monthlyContribution || Math.round(Number(g.targetAmount) / 12) || 5000,
+          targetDate: g.targetDate ? new Date(g.targetDate).toISOString().substring(0, 7) : '2027-12',
+          priority: (g.priority as any) || 'Medium',
+          status: (g.status === 'COMPLETED' ? 'COMPLETED' : (g.status === 'AT_RISK' ? 'AT RISK' : 'ON TRACK')) as any,
+        }));
+        setGoals(mapped);
+      } else {
+        setGoals([]);
+      }
+    }
+  }, [apiGoals]);
 
   const closePanel = () => {
     setIsClosing(true);
@@ -128,27 +151,49 @@ export default function Goals() {
     }
   };
 
-  const deleteGoal = () => {
+  const deleteGoal = async () => {
     if (selectedGoalId) {
+      try {
+        await apiDeleteGoal(selectedGoalId);
+      } catch (e) {
+        console.error('Failed to delete goal:', e);
+      }
       setGoals(goals.filter(g => g.id !== selectedGoalId));
       setActiveModal(null);
       setSelectedGoalId(null);
     }
   };
 
-  const saveGoal = (newGoal: Goal) => {
+  const saveGoal = async (newGoal: Goal) => {
     // Recalculate status and progress
     if (newGoal.currentAmount >= newGoal.targetAmount) {
       newGoal.currentAmount = newGoal.targetAmount;
       newGoal.status = 'COMPLETED';
     } else if (newGoal.status === 'COMPLETED') {
-      newGoal.status = 'ON TRACK'; // Reverted
+      newGoal.status = 'ON TRACK';
     }
 
-    if (selectedGoalId && activeModal === 'edit') {
-      setGoals(goals.map(g => g.id === selectedGoalId ? newGoal : g));
-    } else {
-      setGoals([...goals, { ...newGoal, id: `g${Date.now()}` }]);
+    try {
+      if (selectedGoalId && activeModal === 'edit') {
+        await updateGoal(selectedGoalId, {
+          name: newGoal.name,
+          targetAmount: newGoal.targetAmount,
+          targetDate: newGoal.targetDate ? `${newGoal.targetDate}-01` : undefined,
+          category: newGoal.category,
+        });
+        setGoals(goals.map(g => g.id === selectedGoalId ? newGoal : g));
+      } else {
+        const created = await addGoal({
+          name: newGoal.name,
+          targetAmount: newGoal.targetAmount,
+          targetDate: newGoal.targetDate ? `${newGoal.targetDate}-01` : undefined,
+          category: newGoal.category,
+        });
+        setGoals([...goals, { ...newGoal, id: created?.id || `g${Date.now()}` }]);
+      }
+    } catch (e) {
+      console.error('Failed to save goal:', e);
+      setGoals([...goals, newGoal]);
     }
     setActiveModal(null);
   };

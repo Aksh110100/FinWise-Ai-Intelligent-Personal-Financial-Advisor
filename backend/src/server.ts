@@ -14,7 +14,11 @@ app.use(helmet());
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || /^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(origin)) {
+      if (
+        !origin ||
+        /^http:\/\/(localhost|127\.0\.0\.1)(:(30\d\d|51\d\d))?$/.test(origin) ||
+        origin === env.FRONTEND_URL
+      ) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));

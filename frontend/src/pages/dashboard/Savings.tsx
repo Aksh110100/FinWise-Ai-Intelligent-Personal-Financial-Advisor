@@ -4,7 +4,7 @@ import { useSavings } from '../../hooks/useSavings';
 import { useGoals } from '../../hooks/useGoals';
 import { MoreVertical, Edit2, Trash2 } from 'lucide-react';
 import { LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine, BarChart, Bar } from 'recharts';
-import { ArrowRight, X, Target, TrendingUp, FileText, ChevronRight, Check } from 'lucide-react';
+import { ArrowRight, X, Target, TrendingUp, FileText, ChevronRight, Check, Sparkles, RefreshCw } from 'lucide-react';
 import '../../styles/savings.css';
 import { getToken } from '../../utils/auth';
 import { apiClient } from '../../api/client';
@@ -81,6 +81,46 @@ export const Savings: React.FC = () => {
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [successType, setSuccessType] = useState<string | null>(null);
+
+  // AI Savings Prediction State (XGBoost)
+  const [predictionData, setPredictionData] = useState<any>(null);
+  const [predictionLoading, setPredictionLoading] = useState<boolean>(false);
+  const [predictionError, setPredictionError] = useState<string | null>(null);
+  const [customIncome, setCustomIncome] = useState<string>('');
+  const [customExpenses, setCustomExpenses] = useState<{ rent: string; groceries: string; eatingOut: string; utilities: string }>({
+    rent: '',
+    groceries: '',
+    eatingOut: '',
+    utilities: ''
+  });
+
+  const fetchSavingsPrediction = async (override?: any) => {
+    try {
+      setPredictionLoading(true);
+      setPredictionError(null);
+      const payload: any = override || {};
+      if (customIncome) payload.income = Number(customIncome);
+      if (customExpenses.rent) payload.rent = Number(customExpenses.rent);
+      if (customExpenses.groceries) payload.groceries = Number(customExpenses.groceries);
+      if (customExpenses.eatingOut) payload.eating_out = Number(customExpenses.eatingOut);
+      if (customExpenses.utilities) payload.utilities = Number(customExpenses.utilities);
+
+      const res = await apiClient.post('/savings/predict', payload);
+      if (res.data?.success && res.data?.data?.prediction) {
+        setPredictionData(res.data.data.prediction);
+      }
+    } catch (err: any) {
+      setPredictionError(err.response?.data?.message || err.message || 'Error fetching prediction');
+    } finally {
+      setPredictionLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activePanel === 'optimize' && !predictionData) {
+      fetchSavingsPrediction();
+    }
+  }, [activePanel]);
 
   // API Data
   const { savings, summary, growth, breakdown, loading, error, addSaving, updateSaving, deleteSaving } = useSavings({ range: activeRange, type: activeTypeFilter });
@@ -754,47 +794,134 @@ export const Savings: React.FC = () => {
       {activePanel && createPortal(
         <div className={`qa-overlay center ${isClosing ? 'closing' : 'opening'}`} onClick={closePanel}>
           {activePanel === 'optimize' && (
-            <div className={`qa-panel floating ${isClosing ? 'closing' : 'opening'}`} onClick={(e) => e.stopPropagation()} style={{ width: '450px', maxWidth: '90vw' }}>
+            <div className={`qa-panel floating ${isClosing ? 'closing' : 'opening'}`} onClick={(e) => e.stopPropagation()} style={{ width: '480px', maxWidth: '92vw' }}>
               <button className="qa-close-btn" onClick={closePanel}><X size={24} /></button>
-              <div className="qa-panel-content" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <div className="qa-panel-content" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto' }}>
                 {successType !== 'optimize' ? (
                   <>
-                    <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', marginBottom: '40px', textTransform: 'uppercase' }}>OPTIMIZE YOUR SAVINGS</h2>
-            
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '48px' }}>
-                      <div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>CURRENT MONTHLY SAVINGS</div>
-                        <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem' }}>₹30,800</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>SUGGESTED TARGET</div>
-                        <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', color: 'var(--accent-gold)' }}>₹35,000</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>POTENTIAL YEARLY DIFFERENCE</div>
-                        <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', color: 'var(--text-positive)' }}>+₹50,400</div>
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ 
+                        background: 'rgba(201, 164, 108, 0.15)', 
+                        color: 'var(--accent-gold)', 
+                        borderRadius: '20px', 
+                        padding: '2px 10px', 
+                        fontSize: '0.72rem', 
+                        fontWeight: 600,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}>
+                        <Sparkles size={12} /> XGBOOST SAVINGS ENGINE
+                      </span>
                     </div>
 
-                    <h3 style={{ fontSize: '0.75rem', letterSpacing: '0.1em', color: 'var(--text-secondary)', marginBottom: '24px' }}>RECOMMENDATIONS</h3>
-                    
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '40px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.875rem' }}>Reduce dining</span>
-                        <span style={{ color: 'var(--accent-gold)', fontWeight: 600, fontSize: '0.875rem' }}>+₹2,400</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.875rem' }}>Reduce subscriptions</span>
-                        <span style={{ color: 'var(--accent-gold)', fontWeight: 600, fontSize: '0.875rem' }}>+₹768</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.875rem' }}>Increase auto-savings</span>
-                        <span style={{ color: 'var(--accent-gold)', fontWeight: 600, fontSize: '0.875rem' }}>+₹2,000</span>
-                      </div>
-                    </div>
+                    <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '1.4rem', marginBottom: '20px', textTransform: 'uppercase' }}>
+                      AI SAVINGS PREDICTOR
+                    </h2>
 
-                    <button className="ai-action-btn" style={{ marginTop: 'auto', background: 'var(--text-primary)', color: '#000', justifyContent: 'center' }} onClick={() => handleSuccessAction('optimize')}>
-                      APPLY PLAN
+                    {predictionLoading ? (
+                      <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-secondary)' }}>
+                        <RefreshCw size={28} className="spin" style={{ margin: '0 auto 12px auto' }} />
+                        <p>Computing demographic and living cost predictions...</p>
+                      </div>
+                    ) : predictionData ? (
+                      <div>
+                        {/* Metrics Cards */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>PREDICTED SAVINGS</div>
+                            <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', color: 'var(--accent-gold)' }}>
+                              ₹{predictionData.predicted_monthly_savings?.toLocaleString('en-IN')}
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>per month</div>
+                          </div>
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>SAVINGS RATE</div>
+                            <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', color: 'var(--text-positive)' }}>
+                              {predictionData.estimated_savings_rate_percent}%
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>of monthly income</div>
+                          </div>
+                        </div>
+
+                        {/* Annualized Projection */}
+                        <div style={{ background: 'rgba(201, 164, 108, 0.08)', border: '1px solid rgba(201, 164, 108, 0.25)', padding: '14px 18px', borderRadius: '8px', marginBottom: '20px' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 600, letterSpacing: '0.05em' }}>
+                            PROJECTED 1-YEAR ACCUMULATION
+                          </div>
+                          <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.3rem', color: '#fff', marginTop: '4px' }}>
+                            ₹{(predictionData.predicted_monthly_savings * 12).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          </div>
+                        </div>
+
+                        {/* Model Insights */}
+                        <div style={{ marginBottom: '20px' }}>
+                          <div style={{ fontSize: '0.75rem', letterSpacing: '0.08em', color: 'var(--text-secondary)', marginBottom: '10px' }}>MODEL INSIGHTS</div>
+                          <ul style={{ paddingLeft: '18px', margin: 0, fontSize: '0.82rem', color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
+                            {predictionData.insights?.map((text: string, i: number) => (
+                              <li key={i}>{text}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Quick Recalculate Form (Optional Override) */}
+                        <details style={{ background: 'rgba(0,0,0,0.3)', borderRadius: '8px', padding: '12px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
+                          <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: 'var(--accent-gold)', fontWeight: 500 }}>
+                            Customize Parameters & Recalculate
+                          </summary>
+                          <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <div>
+                              <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Monthly Income (₹)</label>
+                              <input 
+                                type="number" 
+                                placeholder={predictionData.income?.toString() || 'e.g. 60000'} 
+                                value={customIncome} 
+                                onChange={(e) => setCustomIncome(e.target.value)}
+                                style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#fff', marginTop: '4px' }}
+                              />
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                              <div>
+                                <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Rent (₹)</label>
+                                <input 
+                                  type="number" 
+                                  value={customExpenses.rent} 
+                                  onChange={(e) => setCustomExpenses({ ...customExpenses, rent: e.target.value })}
+                                  style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#fff', marginTop: '4px' }}
+                                />
+                              </div>
+                              <div>
+                                <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Groceries (₹)</label>
+                                <input 
+                                  type="number" 
+                                  value={customExpenses.groceries} 
+                                  onChange={(e) => setCustomExpenses({ ...customExpenses, groceries: e.target.value })}
+                                  style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', color: '#fff', marginTop: '4px' }}
+                                />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => fetchSavingsPrediction()}
+                              style={{ padding: '8px 14px', background: 'var(--accent-gold)', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 600, fontSize: '0.75rem', cursor: 'pointer', marginTop: '6px' }}
+                            >
+                              Recalculate Model
+                            </button>
+                          </div>
+                        </details>
+                      </div>
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '20px', color: 'var(--accent-coral)' }}>
+                        {predictionError || 'Unable to generate prediction.'}
+                      </div>
+                    )}
+
+                    <button 
+                      className="ai-action-btn" 
+                      style={{ marginTop: 'auto', background: 'var(--text-primary)', color: '#000', justifyContent: 'center' }} 
+                      onClick={() => handleSuccessAction('optimize')}
+                    >
+                      ADOPT SAVINGS TARGET
                     </button>
                   </>
                 ) : (

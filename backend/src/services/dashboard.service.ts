@@ -525,9 +525,9 @@ export class DashboardService {
     const useMonthly = ['3M', '6M', '1Y'].includes(range.toUpperCase());
 
     if (useMonthly) {
-      return DashboardService.groupByMonth(incomes, expenses, start, end);
+      return DashboardService.groupByMonth(incomes, expenses, start, end, range);
     } else {
-      return DashboardService.groupByDay(incomes, expenses, start, end);
+      return DashboardService.groupByDay(incomes, expenses, start, end, range);
     }
   }
 
@@ -535,7 +535,8 @@ export class DashboardService {
     incomes: { amount: any; date: Date }[],
     expenses: { amount: any; date: Date }[],
     start: Date,
-    end: Date
+    end: Date,
+    range: string
   ) {
     const incomeMap: Record<string, number> = {};
     const expenseMap: Record<string, number> = {};
@@ -573,7 +574,8 @@ export class DashboardService {
     incomes: { amount: any; date: Date }[],
     expenses: { amount: any; date: Date }[],
     start: Date,
-    end: Date
+    end: Date,
+    range: string
   ) {
     const incomeMap: Record<string, number> = {};
     const expenseMap: Record<string, number> = {};

@@ -14,6 +14,11 @@ router.get('/review', investmentController.getReview);
 router.get('/plans', investmentController.getPlans);
 router.post('/plans', investmentController.createPlan);
 
+// ML AI Recommendations
+router.post('/recommendations/mutual-funds', investmentController.recommendMutualFunds);
+router.post('/recommendations/etfs', investmentController.recommendETFs);
+router.post('/recommendations/mediclaim', investmentController.recommendMediclaim);
+
 router.get('/', investmentController.getInvestments);
 router.post('/', investmentController.createInvestment);
 router.get('/:id', investmentController.getInvestmentById);

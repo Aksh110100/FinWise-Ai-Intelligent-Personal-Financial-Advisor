@@ -5,9 +5,10 @@ import {
 } from 'recharts';
 import { 
   TrendingUp, ArrowRight, X, AlertCircle, CheckCircle, Search, 
-  Target, PieChart as PieChartIcon, ShieldAlert 
+  Target, PieChart as PieChartIcon, ShieldAlert, Sparkles 
 } from 'lucide-react';
 import { investmentApi, Investment, InvestmentPlan } from '../../api/investmentService';
+import { AIRecommendations } from '../../components/investments/AIRecommendations';
 import '../../styles/investments.css';
 
 // Using a simple color palette for allocation segments
@@ -149,6 +150,15 @@ export default function Investments() {
     }
   };
 
+  const handleQuickAdd = (asset: { name: string; type: string; amount?: number }) => {
+    setInvForm({
+      name: asset.name,
+      type: asset.type,
+      investedAmount: asset.amount || 10000,
+    });
+    setActivePanel('add');
+  };
+
   // Add Plan State
   const [planForm, setPlanForm] = useState({ name: '', assetType: 'STOCK', plannedAmount: 0 });
   const submitPlan = async () => {
@@ -240,6 +250,19 @@ export default function Investments() {
           <button className="dashboard-quick-btn" onClick={() => setActivePanel('set-goal')}>
             <ShieldAlert size={16} />
             <span>SET INVESTMENT GOAL</span>
+          </button>
+          <button 
+            className="dashboard-quick-btn" 
+            onClick={() => {
+              document.getElementById('ai-recommendations-section')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            style={{ 
+              borderColor: 'rgba(201, 164, 108, 0.4)', 
+              background: 'rgba(201, 164, 108, 0.08)' 
+            }}
+          >
+            <Sparkles size={16} color="var(--accent-gold)" />
+            <span style={{ color: 'var(--accent-gold)' }}>AI RECOMMENDATIONS</span>
           </button>
         </div>
       </div>
@@ -469,6 +492,11 @@ export default function Investments() {
           </div>
         </>
       )}
+
+      {/* AI Machine Learning Recommendations */}
+      <div id="ai-recommendations-section">
+        <AIRecommendations onQuickAdd={handleQuickAdd} />
+      </div>
 
       {/* Planner & Watchlist (Preserved UI) */}
       <div className="inv-breakdown-grid inv-animate-fade-up delay-500">

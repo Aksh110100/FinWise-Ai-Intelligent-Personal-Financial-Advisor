@@ -37,11 +37,49 @@ const Overview: React.FC = () => {
     }
   }, []);
 
-  const handleActionSuccess = (_data: any, _actionType: ActionType) => {
-    // After a quick action succeeds, refresh dashboard data from the API
-    refresh();
-    setToastConfig({ message: 'Action completed successfully', type: 'success' });
-    setTimeout(() => setToastConfig(null), 3500);
+  const handleActionSuccess = async (data: any, actionType: ActionType) => {
+    try {
+      if (actionType === 'expense') {
+        const { apiClient } = await import('../../api/client');
+        await apiClient.post('/expenses', {
+          amount: data.amount,
+          categoryName: data.category,
+          date: data.date,
+          paymentMethod: data.method || 'OTHER',
+          notes: data.note,
+        });
+      } else if (actionType === 'income') {
+        const { apiClient } = await import('../../api/client');
+        await apiClient.post('/incomes', {
+          amount: data.amount,
+          source: data.source,
+          date: data.date,
+          description: data.description,
+        });
+      } else if (actionType === 'goal') {
+        const { apiClient } = await import('../../api/client');
+        await apiClient.post('/goals', {
+          name: data.name,
+          targetAmount: data.target,
+          targetDate: data.date,
+        });
+      } else if (actionType === 'investment') {
+        const { investmentApi } = await import('../../api/investmentService');
+        await investmentApi.createPlan({
+          name: data.goal || 'General Investment',
+          assetType: 'MUTUAL_FUND',
+          plannedAmount: data.amount,
+          status: 'ACTIVE',
+        });
+      }
+      refresh();
+      setToastConfig({ message: 'Action completed successfully', type: 'success' });
+    } catch (err: any) {
+      console.error('Quick action failed:', err);
+      setToastConfig({ message: err.message || 'Failed to save record', type: 'decline' });
+    } finally {
+      setTimeout(() => setToastConfig(null), 3500);
+    }
   };
 
   const handleAIOptimization = (_type: string) => {

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { investmentService } from '../services/investment.service';
+import { mlService } from '../services/ml.service';
 import { sendSuccess, sendError } from '../utils/response';
 
 export class InvestmentController {
@@ -119,6 +120,56 @@ export class InvestmentController {
       const userId = (req as any).user.id;
       const review = await investmentService.getReview(userId);
       sendSuccess(res, { data: review });
+    } catch (error: any) {
+      sendError(res, error.message, 500);
+    }
+  };
+
+  public recommendMutualFunds = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { amount, duration_years, risk_preference, investment_type, top_n } = req.body;
+      const recommendations = await mlService.recommendMutualFunds({
+        amount: Number(amount) || 10000,
+        duration_years: Number(duration_years) || 5,
+        risk_preference: risk_preference || 'Medium',
+        investment_type: investment_type || 'SIP',
+        top_n: Number(top_n) || 5,
+      });
+      sendSuccess(res, { data: recommendations });
+    } catch (error: any) {
+      sendError(res, error.message, 500);
+    }
+  };
+
+  public recommendETFs = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { amount, horizon_years, risk_tolerance, asset_preference, investment_goal, top_n } = req.body;
+      const recommendations = await mlService.recommendETFs({
+        amount: Number(amount) || 25000,
+        horizon_years: Number(horizon_years) || 3,
+        risk_tolerance: risk_tolerance || 'Medium',
+        asset_preference: asset_preference || 'All / Any',
+        investment_goal: investment_goal || 'Balanced Wealth Creation',
+        top_n: Number(top_n) || 5,
+      });
+      sendSuccess(res, { data: recommendations });
+    } catch (error: any) {
+      sendError(res, error.message, 500);
+    }
+  };
+
+  public recommendMediclaim = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { age, income, family_size, required_coverage, budget, top_n } = req.body;
+      const recommendations = await mlService.recommendMediclaim({
+        age: Number(age) || 30,
+        income: Number(income) || 600000,
+        family_size: Number(family_size) || 3,
+        required_coverage: Number(required_coverage) || 1000000,
+        budget: Number(budget) || 15000,
+        top_n: Number(top_n) || 5,
+      });
+      sendSuccess(res, { data: recommendations });
     } catch (error: any) {
       sendError(res, error.message, 500);
     }

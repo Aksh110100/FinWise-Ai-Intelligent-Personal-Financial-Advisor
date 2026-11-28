@@ -10,18 +10,20 @@ const MAX_RETRIES = 2;
 const INITIAL_RETRY_DELAY_MS = 2_000;
 
 export class GeminiProvider {
-  private genAI: GoogleGenerativeAI;
-  private model: GenerativeModel;
+  private genAI: GoogleGenerativeAI | null = null;
+  private model: GenerativeModel | null = null;
   private modelName: string;
 
   constructor() {
     const apiKey = process.env.GEMINI_API_KEY;
+    this.modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY environment variable is not set');
+      console.warn('[AI] GEMINI_API_KEY environment variable is not configured. AI advisor features will require this key.');
+      return;
     }
 
     this.genAI = new GoogleGenerativeAI(apiKey);
-    this.modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
     this.model = this.genAI.getGenerativeModel({
       model: this.modelName,
       systemInstruction: getSystemPrompt(),
@@ -41,6 +43,10 @@ export class GeminiProvider {
     console.log(`[AI] Gemini request started (model: ${this.modelName}, historyLength: ${trimmedHistory.length}, searchGrounding: ${enableSearch})`);
 
     let lastError: any = null;
+
+    if (!this.model || !this.genAI) {
+      throw new Error('GEMINI_API_KEY is not configured on the backend. Please add your GEMINI_API_KEY to backend/.env.');
+    }
 
     let modelToUse = this.model;
     if (enableSearch) {

@@ -9,11 +9,14 @@ import reportRoutes from './report.routes';
 import investmentRoutes from './investment.routes';
 import dashboardRoutes from './dashboard.routes';
 import aiAdvisorRoutes from '../modules/ai-advisor/ai-advisor.routes';
+import incomeRoutes from './income.routes';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/expenses', expenseRoutes);
+router.use('/incomes', incomeRoutes);
+router.use('/income', incomeRoutes);
 router.use('/budgets', budgetRoutes);
 router.use('/savings', savingsRoutes);
 router.use('/goals', goalRoutes);

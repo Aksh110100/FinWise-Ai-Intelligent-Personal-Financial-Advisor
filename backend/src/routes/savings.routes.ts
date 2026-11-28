@@ -12,6 +12,7 @@ router.get('/summary',   SavingController.getSummary);
 router.get('/growth',    SavingController.getGrowth);
 router.get('/breakdown', SavingController.getBreakdown);
 router.get('/report/pdf', SavingController.getSavingsReport);
+router.post('/predict',    SavingController.predictSavings);
 
 // CRUD
 router.post('/',     SavingController.createSaving);

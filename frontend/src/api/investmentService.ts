@@ -25,6 +25,53 @@ export interface InvestmentPlan {
   status: string;
 }
 
+export interface MutualFundRecommendation {
+  rank: number;
+  scheme_code: string;
+  scheme_name: string;
+  broad_category: string;
+  fund_risk_level: string;
+  latest_nav: number;
+  return_1y: number;
+  return_3y: number;
+  volatility: number;
+  suitability_score: number;
+  recommendation_reason: string;
+}
+
+export interface ETFRecommendation {
+  rank: number;
+  ticker: string;
+  etf_name: string;
+  category: string;
+  risk_level: string;
+  latest_price: number;
+  return_1y: number;
+  volatility: number;
+  sharpe_ratio: number;
+  suitability_score: number;
+  recommendation_reason: string;
+}
+
+export interface MediclaimRecommendation {
+  rank: number;
+  insurance_company: string;
+  plan_name: string;
+  recommendation: string;
+  recommendation_score: number;
+  confidence_percent: number;
+  is_affordable: boolean;
+  is_coverage_sufficient: boolean;
+  budget: number;
+  min_premium: number;
+  max_premium: number;
+  estimated_premium_range: string;
+  min_coverage: number;
+  max_coverage: number;
+  network_hospitals: number;
+  age_eligible: boolean;
+}
+
 export const investmentApi = {
   getSummary: async () => {
     const { data } = await apiClient.get('/investments/summary');
@@ -65,5 +112,41 @@ export const investmentApi = {
   createPlan: async (payload: Partial<InvestmentPlan>) => {
     const { data } = await apiClient.post('/investments/plans', payload);
     return data.data;
-  }
+  },
+
+  // ── ML Model Recommendation Endpoints ─────────────────────────────────────
+  recommendMutualFunds: async (payload: {
+    amount: number;
+    duration_years: number;
+    risk_preference: string;
+    investment_type: string;
+    top_n?: number;
+  }): Promise<MutualFundRecommendation[]> => {
+    const { data } = await apiClient.post('/investments/recommendations/mutual-funds', payload);
+    return data.data;
+  },
+
+  recommendETFs: async (payload: {
+    amount: number;
+    horizon_years: number;
+    risk_tolerance: string;
+    asset_preference: string;
+    investment_goal: string;
+    top_n?: number;
+  }): Promise<ETFRecommendation[]> => {
+    const { data } = await apiClient.post('/investments/recommendations/etfs', payload);
+    return data.data;
+  },
+
+  recommendMediclaim: async (payload: {
+    age: number;
+    income: number;
+    family_size: number;
+    required_coverage: number;
+    budget: number;
+    top_n?: number;
+  }): Promise<MediclaimRecommendation[]> => {
+    const { data } = await apiClient.post('/investments/recommendations/mediclaim', payload);
+    return data.data;
+  },
 };
