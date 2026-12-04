@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
-import { LayoutDashboard, Wallet, PiggyBank, TrendingUp, Target, Sparkles, FileText, Settings, User, Search, Bell, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, Wallet, Landmark, PiggyBank, TrendingUp, Target, Sparkles, FileText, Settings, User, Search, Bell, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DashboardProvider } from '../context/DashboardContext';
+import { setStoredUser, setToken } from '../utils/auth';
+import { apiClient } from '../api/client';
 import '../styles/dashboard.css';
 
 const NAV_ITEMS = [
   { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { path: '/expenses', label: 'Expenses', icon: Wallet },
+  { path: '/accounts', label: 'Accounts & Income', icon: Landmark },
   { path: '/budget', label: 'Budget', icon: Wallet },
   { path: '/savings', label: 'Savings', icon: PiggyBank },
   { path: '/investments', label: 'Investments', icon: TrendingUp },
@@ -38,8 +41,15 @@ export const DashboardLayout: React.FC = () => {
     }
   }, [location.pathname, displayPath]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await apiClient.post('/auth/logout');
+    } catch {
+      // Ignore network errors during logout
+    }
     localStorage.removeItem('finwise_authenticated');
+    setStoredUser(null);
+    setToken(null);
     navigate('/login');
   };
 

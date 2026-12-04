@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { setToken } from '../../utils/auth';
+import { setToken, setStoredUser } from '../../utils/auth';
 import { apiClient } from '../../api/client';
 export const LoginForm: React.FC<{ isAnimatingOut: boolean }> = ({ isAnimatingOut }) => {
   const [email, setEmail] = useState('');
@@ -20,6 +20,9 @@ export const LoginForm: React.FC<{ isAnimatingOut: boolean }> = ({ isAnimatingOu
       const data = res.data;
       
       setToken(data.accessToken);
+      if (data.user) {
+        setStoredUser(data.user);
+      }
       navigate('/dashboard');
     } catch (err: any) {
       console.error('Login fetch error:', err);

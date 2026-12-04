@@ -7,6 +7,8 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/overview', ReportController.getOverview);
+router.get('/overview/pdf', ReportController.generatePDF);
+router.get('/overview/csv', ReportController.exportCSV);
 router.post('/pdf', ReportController.generatePDF);
 
 export default router;

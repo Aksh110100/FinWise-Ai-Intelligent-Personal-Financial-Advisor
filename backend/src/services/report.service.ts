@@ -672,4 +672,235 @@ export class ReportService {
       }
     }
   }
+
+  /**
+   * Generates an A4 PDF financial overview report for the authenticated user.
+   */
+  static generateOverviewReportPDF(
+    user: { id: string; name?: string | null; email?: string | null },
+    snapshot: any,
+    res: Response
+  ) {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margin: 0,
+      autoFirstPage: false,
+      bufferPages: true,
+      info: { Title: 'FinWise AI Financial Intelligence Report', Author: 'FinWise AI' },
+    });
+
+    doc.on('error', (err) => {
+      console.error('Overview PDFKit error:', err);
+      if (!res.headersSent) res.status(500).send('PDF generation failed');
+      else if (!res.writableEnded) res.end();
+    });
+
+    doc.pipe(res);
+
+    try {
+      const PW = 595.28, PH = 841.89;
+      const ML = 44, MR = 44, MT = 44, MB = 48;
+      const CW = PW - ML - MR;
+
+      const C = {
+        bg: '#0F1115',
+        card: '#14171C',
+        primary: '#F5F5F5',
+        secondary: '#8A8A8A',
+        accent: '#E3B873',
+        divider: '#252525',
+        positive: '#2ECC71',
+        negative: '#E74C3C',
+      };
+
+      let Y = MT;
+      const logoPath = path.resolve(process.cwd(), '../frontend/public/logo.png');
+      const hasLogo = fs.existsSync(logoPath);
+
+      const fmt = (val: number): string => {
+        const n = Math.round(Math.abs(Number(val) || 0));
+        return 'Rs. ' + n.toLocaleString('en-IN');
+      };
+
+      const addPage = () => {
+        doc.addPage({ size: 'A4', margin: 0 });
+        doc.rect(0, 0, PW, PH).fill(C.bg);
+        Y = MT;
+      };
+
+      const ensureSpace = (h: number) => {
+        if (Y + h > PH - MB) addPage();
+      };
+
+      const hLine = (color = C.divider, w = 0.5) => {
+        doc.moveTo(ML, Y).lineTo(ML + CW, Y).strokeColor(color).lineWidth(w).stroke();
+      };
+
+      addPage();
+
+      // Header
+      if (hasLogo) {
+        doc.image(logoPath, ML, Y - 4, { height: 24 });
+        Y += 32;
+      } else {
+        doc.fontSize(14).fillColor(C.accent).font('Helvetica-Bold').text('FINWISE AI', ML, Y);
+        Y += 22;
+      }
+
+      const userName = user?.name?.trim() || user?.email?.split('@')[0] || 'FinWise User';
+      const periodLabel = snapshot?.period?.dateRangeLabel
+        ? `${snapshot?.period?.label} (${snapshot.period.dateRangeLabel})`
+        : snapshot?.period?.label || 'Last 6 Months';
+      const compLabel = snapshot?.comparison?.type || 'Previous Period';
+      const genDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      doc.fontSize(18).fillColor(C.primary).font('Helvetica-Bold').text('Financial Intelligence Report', ML, Y);
+      Y += 24;
+      doc.fontSize(9.5).fillColor(C.secondary).font('Helvetica')
+        .text(`Prepared for ${userName}   |   Period: ${periodLabel} (vs ${compLabel})   |   Generated: ${genDate}`, ML, Y, { width: CW });
+      Y += 22;
+      hLine(C.accent, 0.8);
+      Y += 18;
+
+      // Summary KPIs
+      doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('EXECUTIVE SUMMARY', ML, Y);
+      Y += 16;
+
+      const summary = snapshot?.summary || {};
+      const kpis = [
+        { label: 'Total Income', value: fmt(summary.netIncome || 0), color: C.positive },
+        { label: 'Total Expenses', value: fmt(summary.totalExpenses || 0), color: C.negative },
+        { label: 'Net Savings', value: fmt(summary.savings || 0), color: C.accent },
+        { label: 'Savings Rate', value: `${Number(summary.savingsRate || 0).toFixed(1)}%`, color: C.primary },
+      ];
+
+      const cardW = (CW - 24) / 4;
+      kpis.forEach((k, idx) => {
+        const cx = ML + idx * (cardW + 8);
+        doc.roundedRect(cx, Y, cardW, 56, 6).fill(C.card);
+        doc.fontSize(8).fillColor(C.secondary).font('Helvetica').text(k.label.toUpperCase(), cx + 10, Y + 12, { width: cardW - 20 });
+        doc.fontSize(13).fillColor(k.color).font('Helvetica-Bold').text(k.value, cx + 10, Y + 28, { width: cardW - 20 });
+      });
+      Y += 74;
+
+      // Net Cash Flow & Financial Health
+      const health = snapshot?.financialHealth || { score: 0, label: 'N/A', components: {} };
+      doc.roundedRect(ML, Y, CW, 76, 6).fill(C.card);
+      doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('FINANCIAL HEALTH SCORE', ML + 14, Y + 12);
+      doc.fontSize(20).fillColor(C.primary).font('Helvetica-Bold').text(`${health.score || 0} / 100`, ML + 14, Y + 30);
+      doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text(String(health.label || ''), ML + 14, Y + 54);
+
+      const compEntries = Object.entries(health.components || {});
+      compEntries.forEach(([key, val], idx) => {
+        const colX = ML + 200 + (idx % 2) * 150;
+        const rowY = Y + 16 + Math.floor(idx / 2) * 20;
+        doc.fontSize(8.5).fillColor(C.secondary).font('Helvetica').text(`${key.toUpperCase()}: `, colX, rowY, { continued: true })
+          .fillColor(C.primary).font('Helvetica-Bold').text(String(val));
+      });
+      Y += 92;
+
+      const aiInsights = Array.isArray(snapshot?.aiInsights) ? snapshot.aiInsights : [];
+      if (aiInsights.length > 0) {
+        ensureSpace(40 + aiInsights.length * 16);
+        doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('FINWISE AI INSIGHTS', ML, Y);
+        Y += 14;
+        aiInsights.slice(0, 4).forEach((tip: string) => {
+          doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text(`• ${tip}`, ML + 6, Y, { width: CW - 12 });
+          Y += 16;
+        });
+        Y += 8;
+      } else if (snapshot?.spendingSignal) {
+        doc.fontSize(9.5).fillColor(C.secondary).font('Helvetica').text(`Key Signal: ${snapshot.spendingSignal}`, ML, Y, { width: CW });
+        Y += 22;
+      }
+
+      // Spending Breakdown
+      const categories = Array.isArray(snapshot?.spendingByCategory) ? snapshot.spendingByCategory : [];
+      ensureSpace(90);
+      doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('EXPENSE DISTRIBUTION BY CATEGORY', ML, Y);
+      Y += 16;
+
+      if (categories.length === 0) {
+        doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text('No expenses recorded in this period.', ML, Y);
+        Y += 22;
+      } else {
+        categories.slice(0, 10).forEach((cat: any, idx: number) => {
+          ensureSpace(24);
+          if (idx % 2 === 0) doc.rect(ML, Y - 2, CW, 20).fill(C.card);
+          doc.fontSize(9).fillColor(C.primary).font('Helvetica').text(String(cat.category || 'Other'), ML + 8, Y + 3, { width: 220 });
+          doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text(`${Number(cat.percentage || 0).toFixed(1)}%`, ML + 250, Y + 3, { width: 80, align: 'right' });
+          doc.fontSize(9).fillColor(C.primary).font('Helvetica-Bold').text(fmt(cat.amount || 0), ML + 350, Y + 3, { width: CW - 358, align: 'right' });
+          Y += 22;
+        });
+      }
+      Y += 12;
+
+      // Budget Adherence
+      const budgetRows = Array.isArray(snapshot?.budgetAdherence) ? snapshot.budgetAdherence : [];
+      if (budgetRows.length > 0) {
+        ensureSpace(90);
+        doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('BUDGET ADHERENCE (PLANNED VS ACTUAL)', ML, Y);
+        Y += 16;
+        budgetRows.slice(0, 8).forEach((b: any, idx: number) => {
+          ensureSpace(24);
+          if (idx % 2 === 0) doc.rect(ML, Y - 2, CW, 20).fill(C.card);
+          doc.fontSize(9).fillColor(C.primary).font('Helvetica').text(String(b.category), ML + 8, Y + 3, { width: 150 });
+          doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text(`Plan ${fmt(b.planned)} | Actual ${fmt(b.actual)}`, ML + 165, Y + 3, { width: 230, align: 'right' });
+          doc.fontSize(9).fillColor(b.status === 'OVER_BUDGET' ? C.negative : C.positive).font('Helvetica-Bold')
+            .text(b.status === 'OVER_BUDGET' ? 'OVER BUDGET' : 'UNDER BUDGET', ML + 405, Y + 3, { width: CW - 413, align: 'right' });
+          Y += 22;
+        });
+        Y += 12;
+      }
+
+      // Goal Momentum & Investments
+      const goals = Array.isArray(snapshot?.goalMomentum) ? snapshot.goalMomentum : [];
+      ensureSpace(90);
+      doc.fontSize(10).fillColor(C.accent).font('Helvetica-Bold').text('GOALS & INVESTMENT PORTFOLIO', ML, Y);
+      Y += 16;
+
+      const invSum = snapshot?.investmentsSummary;
+      if (invSum && invSum.count > 0) {
+        doc.rect(ML, Y - 2, CW, 22).fill(C.card);
+        doc.fontSize(9).fillColor(C.primary).font('Helvetica-Bold')
+          .text(`Investments Portfolio (${invSum.count} holdings)`, ML + 8, Y + 4, { width: 220 });
+        doc.fontSize(9).fillColor(C.secondary).font('Helvetica')
+          .text(`Invested ${fmt(invSum.totalInvested)} -> Current ${fmt(invSum.currentValue)}`, ML + 225, Y + 4, { width: 200, align: 'right' });
+        doc.fontSize(9).fillColor(invSum.returns >= 0 ? C.positive : C.negative).font('Helvetica-Bold')
+          .text(`${invSum.returnPercentage >= 0 ? '+' : ''}${invSum.returnPercentage}%`, ML + 430, Y + 4, { width: CW - 438, align: 'right' });
+        Y += 26;
+      }
+
+      if (goals.length === 0) {
+        doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text('No financial goals configured yet.', ML, Y);
+        Y += 22;
+      } else {
+        goals.slice(0, 8).forEach((g: any, idx: number) => {
+          ensureSpace(24);
+          if (idx % 2 === 0) doc.rect(ML, Y - 2, CW, 20).fill(C.card);
+          doc.fontSize(9).fillColor(C.primary).font('Helvetica').text(String(g.name || 'Goal'), ML + 8, Y + 3, { width: 210 });
+          doc.fontSize(9).fillColor(C.secondary).font('Helvetica').text(`${fmt(g.savedAmount)} / ${fmt(g.targetAmount)}`, ML + 225, Y + 3, { width: 180, align: 'right' });
+          doc.fontSize(9).fillColor(C.accent).font('Helvetica-Bold').text(`${Number(g.progress || 0).toFixed(1)}%`, ML + 415, Y + 3, { width: CW - 423, align: 'right' });
+          Y += 22;
+        });
+      }
+
+      // Footer across pages
+      const range = doc.bufferedPageRange();
+      for (let i = 0; i < range.count; i++) {
+        doc.switchToPage(i);
+        doc.fontSize(8).fillColor(C.secondary).font('Helvetica')
+          .text(`FinWise AI Intelligence Report  |  Page ${i + 1} of ${range.count}`, ML, PH - 28, { width: CW, align: 'center' });
+      }
+
+      doc.end();
+    } catch (error) {
+      console.error('generateOverviewReportPDF Error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, message: 'PDF generation failed' });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  }
 }

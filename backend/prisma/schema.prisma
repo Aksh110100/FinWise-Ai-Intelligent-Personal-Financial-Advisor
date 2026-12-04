@@ -264,17 +264,19 @@ enum SavingSource {
 }
 
 model Goal {
-  id            String     @id @default(uuid())
-  userId        String
-  name          String
-  description   String?
-  targetAmount  Decimal    @db.Decimal(19, 4)
-  currentAmount Decimal    @default(0.0) @db.Decimal(19, 4)
-  targetDate    DateTime?
-  category      String?
-  status        GoalStatus @default(ACTIVE)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id                  String     @id @default(uuid())
+  userId              String
+  name                String
+  description         String?
+  targetAmount        Decimal    @db.Decimal(19, 4)
+  currentAmount       Decimal    @default(0.0) @db.Decimal(19, 4)
+  monthlyContribution Decimal?   @db.Decimal(19, 4)
+  targetDate          DateTime?
+  category            String?
+  priority            String     @default("MEDIUM")
+  status              GoalStatus @default(ACTIVE)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   User    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   Savings Saving[]

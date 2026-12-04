@@ -60,22 +60,25 @@ export default function Investments() {
   const [allocation, setAllocation] = useState<any[]>([]);
   const [performance, setPerformance] = useState<any[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
+  const [plans, setPlans] = useState<InvestmentPlan[]>([]);
   const [reviewData, setReviewData] = useState<any>(null);
 
   const fetchData = async (ignore: boolean) => {
     try {
       setLoading(true);
-      const [sum, alloc, perf, invs] = await Promise.all([
+      const [sum, alloc, perf, invs, pls] = await Promise.all([
         investmentApi.getSummary(),
         investmentApi.getAllocation(),
         investmentApi.getPerformance(activeRange),
-        investmentApi.getInvestments()
+        investmentApi.getInvestments(),
+        investmentApi.getPlans()
       ]);
       if (!ignore) {
         setSummary(sum || { totalInvested: 0, currentValue: 0, totalReturns: 0, returnPercentage: 0, isEmpty: true });
         setAllocation(alloc || []);
         setPerformance(perf || []);
         setInvestments(invs || []);
+        setPlans(pls || []);
       }
     } catch (err) {
       console.error(err);
@@ -139,31 +142,60 @@ export default function Investments() {
     }, 2000);
   };
 
-  // Add Investment State
-  const [invForm, setInvForm] = useState({ name: '', type: 'STOCK', investedAmount: 0 });
+  // Add / Edit Investment State
+  const [editingInvId, setEditingInvId] = useState<string | null>(null);
+  const [invForm, setInvForm] = useState<{ name: string; symbol?: string; type: string; investedAmount: number; currentValue?: number }>({
+    name: '',
+    symbol: '',
+    type: 'STOCK',
+    investedAmount: 0,
+    currentValue: 0,
+  });
   const submitAddInvestment = async () => {
     try {
-      await investmentApi.createInvestment(invForm);
-      handleSuccessAction('add');
+      const payload = {
+        name: invForm.name,
+        symbol: invForm.symbol || undefined,
+        type: invForm.type,
+        investedAmount: Number(invForm.investedAmount),
+        currentValue: invForm.currentValue && Number(invForm.currentValue) > 0 ? Number(invForm.currentValue) : Number(invForm.investedAmount),
+      };
+      if (editingInvId) {
+        await investmentApi.updateInvestment(editingInvId, payload);
+        setEditingInvId(null);
+        handleSuccessAction('edit');
+      } else {
+        await investmentApi.createInvestment(payload);
+        handleSuccessAction('add');
+      }
     } catch (err) {
       console.error(err);
     }
   };
 
   const handleQuickAdd = (asset: { name: string; type: string; amount?: number }) => {
+    setEditingInvId(null);
     setInvForm({
       name: asset.name,
+      symbol: '',
       type: asset.type,
       investedAmount: asset.amount || 10000,
+      currentValue: asset.amount || 10000,
     });
     setActivePanel('add');
   };
 
-  // Add Plan State
-  const [planForm, setPlanForm] = useState({ name: '', assetType: 'STOCK', plannedAmount: 0 });
+  // Add / Edit Plan State
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [planForm, setPlanForm] = useState({ name: '', assetType: 'STOCK', plannedAmount: 0, contributionFreq: 'MONTHLY', notes: '' });
   const submitPlan = async () => {
     try {
-      await investmentApi.createPlan(planForm as any);
+      if (editingPlanId) {
+        await investmentApi.updatePlan(editingPlanId, planForm as any);
+        setEditingPlanId(null);
+      } else {
+        await investmentApi.createPlan(planForm as any);
+      }
       handleSuccessAction('plan');
     } catch (err) {
       console.error(err);
@@ -207,7 +239,11 @@ export default function Investments() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
             <button
-              onClick={() => setActivePanel('add')}
+              onClick={() => {
+                setEditingInvId(null);
+                setInvForm({ name: '', symbol: '', type: 'STOCK', investedAmount: 0, currentValue: 0 });
+                setActivePanel('add');
+              }}
               style={{
                 background: 'var(--accent-gold)',
                 color: 'var(--bg-primary)',
@@ -239,7 +275,14 @@ export default function Investments() {
 
         {/* Quick Actions — secondary buttons */}
         <div style={{ display: 'flex', gap: '16px' }}>
-          <button className="dashboard-quick-btn" onClick={() => setActivePanel('plan')}>
+          <button
+            className="dashboard-quick-btn"
+            onClick={() => {
+              setEditingPlanId(null);
+              setPlanForm({ name: '', assetType: 'STOCK', plannedAmount: 0, contributionFreq: 'MONTHLY', notes: '' });
+              setActivePanel('plan');
+            }}
+          >
             <Target size={16} />
             <span>PLAN INVESTMENT</span>
           </button>
@@ -479,10 +522,28 @@ export default function Investments() {
                     <div className="inv-list-col" style={{ textAlign: 'center', color: ret >= 0 ? 'var(--text-positive)' : 'var(--accent-coral)' }}>
                       {ret >= 0 ? '+' : ''}{pct}%
                     </div>
-                    <div className="inv-list-col" style={{ textAlign: 'right' }}>
+                    <div className="inv-list-col" style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '14px' }}>
+                      <button
+                        onClick={() => {
+                          setEditingInvId(inv.id);
+                          setInvForm({
+                            name: inv.name,
+                            symbol: inv.symbol || '',
+                            type: inv.type,
+                            investedAmount: Number(inv.investedAmount),
+                            currentValue: Number(inv.currentValue ?? inv.investedAmount),
+                          });
+                          setActivePanel('add');
+                        }}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--accent-gold)', cursor: 'pointer' }}
+                      >
+                        Edit
+                      </button>
                       <button onClick={async () => {
-                        await investmentApi.deleteInvestment(inv.id);
-                        fetchData(false);
+                        if (window.confirm(`Delete "${inv.name}"?`)) {
+                          await investmentApi.deleteInvestment(inv.id);
+                          fetchData(false);
+                        }
                       }} style={{ background: 'transparent', border: 'none', color: 'var(--accent-coral)', cursor: 'pointer' }}>Delete</button>
                     </div>
                   </div>
@@ -491,6 +552,60 @@ export default function Investments() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Saved Investment Plans */}
+      {plans.length > 0 && (
+        <div className="inv-glass-panel inv-animate-fade-up delay-400" style={{ padding: '32px', marginTop: '24px' }}>
+          <h3 style={{ fontSize: '0.75rem', letterSpacing: '0.1em', color: 'var(--text-secondary)', marginBottom: '24px' }}>YOUR INVESTMENT PLANS</h3>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {plans.map((pl) => (
+              <div key={pl.id} className="inv-list-row">
+                <div className="inv-list-col">
+                  <div style={{ fontWeight: 500 }}>{pl.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    {pl.assetType} • {pl.contributionFreq || 'MONTHLY'}
+                  </div>
+                </div>
+                <div className="inv-list-col" style={{ textAlign: 'center' }}>
+                  <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.125rem' }}>₹{Number(pl.plannedAmount).toLocaleString()}</div>
+                </div>
+                <div className="inv-list-col" style={{ textAlign: 'center', color: 'var(--accent-gold)', fontSize: '0.85rem' }}>
+                  {pl.status || 'PLANNED'}
+                </div>
+                <div className="inv-list-col" style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '14px' }}>
+                  <button
+                    onClick={() => {
+                      setEditingPlanId(pl.id);
+                      setPlanForm({
+                        name: pl.name,
+                        assetType: pl.assetType,
+                        plannedAmount: Number(pl.plannedAmount),
+                        contributionFreq: pl.contributionFreq || 'MONTHLY',
+                        notes: pl.notes || '',
+                      });
+                      setActivePanel('plan');
+                    }}
+                    style={{ background: 'transparent', border: 'none', color: 'var(--accent-gold)', cursor: 'pointer' }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (window.confirm(`Delete plan "${pl.name}"?`)) {
+                        await investmentApi.deletePlan(pl.id);
+                        fetchData(false);
+                      }
+                    }}
+                    style={{ background: 'transparent', border: 'none', color: 'var(--accent-coral)', cursor: 'pointer' }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* AI Machine Learning Recommendations */}
@@ -563,8 +678,8 @@ export default function Investments() {
               {!successType ? (
                 <>
                   <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '1.5rem', marginBottom: '40px', textTransform: 'uppercase' }}>
-                    {activePanel === 'add' ? 'ADD INVESTMENT' :
-                     activePanel === 'plan' ? 'PLAN INVESTMENT' :
+                    {activePanel === 'add' ? (editingInvId ? 'EDIT INVESTMENT' : 'ADD INVESTMENT') :
+                     activePanel === 'plan' ? (editingPlanId ? 'EDIT INVESTMENT PLAN' : 'PLAN INVESTMENT') :
                      activePanel === 'review' ? 'PORTFOLIO REVIEW' :
                      activePanel === 'set-goal' ? 'SET GOAL' : 'DETAILS'}
                   </h2>
@@ -590,6 +705,10 @@ export default function Investments() {
                         <div>
                           <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Invested Amount (₹)</label>
                           <input type="number" value={invForm.investedAmount} onChange={e => setInvForm({...invForm, investedAmount: Number(e.target.value)})} style={{ width: '100%', padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Current Value (₹)</label>
+                          <input type="number" value={invForm.currentValue ?? ''} onChange={e => setInvForm({...invForm, currentValue: Number(e.target.value)})} style={{ width: '100%', padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px' }} />
                         </div>
                       </div>
                     )}
@@ -648,7 +767,7 @@ export default function Investments() {
                   </div>
                   {activePanel === 'add' ? (
                     <button className="ai-action-btn" style={{ marginTop: '40px', background: 'var(--text-primary)', color: '#000', justifyContent: 'center' }} onClick={submitAddInvestment}>
-                      ADD
+                      {editingInvId ? 'SAVE CHANGES' : 'ADD'}
                     </button>
                   ) : activePanel === 'review' ? (
                      <button className="ai-action-btn" style={{ marginTop: '40px', background: 'var(--text-primary)', color: '#000', justifyContent: 'center' }} onClick={closePanel}>
@@ -656,7 +775,7 @@ export default function Investments() {
                      </button>
                   ) : activePanel === 'plan' ? (
                     <button className="ai-action-btn" style={{ marginTop: '40px', background: 'var(--text-primary)', color: '#000', justifyContent: 'center' }} onClick={submitPlan}>
-                      SAVE PLAN
+                      {editingPlanId ? 'UPDATE PLAN' : 'SAVE PLAN'}
                     </button>
                   ) : (
 

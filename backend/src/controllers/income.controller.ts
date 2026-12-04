@@ -1,7 +1,12 @@
 import { Request, Response } from 'express';
 import { sendSuccess, sendError } from '../utils/response';
 import { IncomeService } from '../services/income.service';
-import { createIncomeSchema, updateIncomeSchema, incomeQuerySchema } from '../validators/income.validator';
+import {
+  createIncomeSchema,
+  updateIncomeSchema,
+  incomeQuerySchema,
+  incomeSummaryQuerySchema,
+} from '../validators/income.validator';
 import { ZodError } from 'zod';
 
 export class IncomeController {
@@ -31,6 +36,21 @@ export class IncomeController {
         return sendError(res, 'Validation error', 400, error.errors);
       }
       console.error('Error fetching incomes:', error);
+      return sendError(res, 'Internal server error', 500);
+    }
+  }
+
+  static async getSummary(req: Request, res: Response) {
+    try {
+      const parsedQuery = incomeSummaryQuerySchema.parse(req.query);
+      const userId = (req as any).user.id;
+      const summary = await IncomeService.getSummary(userId, parsedQuery);
+      return sendSuccess(res, summary);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return sendError(res, 'Validation error', 400, error.errors);
+      }
+      console.error('Error fetching income summary:', error);
       return sendError(res, 'Internal server error', 500);
     }
   }
@@ -71,7 +91,7 @@ export class IncomeController {
       const { id } = req.params;
       const deleted = await IncomeService.deleteIncome(userId, id);
       if (!deleted) return sendError(res, 'Income not found', 404);
-      return sendSuccess(res, null, 'Income deleted successfully');
+      return sendSuccess(res, { deleted: true }, 'Income deleted successfully');
     } catch (error) {
       console.error('Error deleting income:', error);
       return sendError(res, 'Internal server error', 500);

@@ -4,6 +4,13 @@ import { Sparkles, ArrowRight, Paperclip, RefreshCw, MessageSquarePlus, MessageS
 import '../../styles/ai-advisor.css';
 import { useAIAdvisor } from '../../features/ai-advisor/hooks/useAIAdvisor';
 
+const QUICK_PROMPTS = [
+  'Analyze my monthly spending',
+  'Where should I invest my ₹ savings?',
+  'Am I on track for my goals?',
+  'What is my income vs expenses?',
+];
+
 export const AIAdvisorPage: React.FC = () => {
   const {
     conversations,
@@ -337,7 +344,7 @@ export const AIAdvisorPage: React.FC = () => {
           </div>
 
           {/* Chat Messages Area */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '24px', paddingBottom: '120px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '24px', paddingBottom: '168px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {isLoadingMessages ? (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.5)', fontSize: '0.9rem' }}>
                 <RefreshCw size={16} className="spin-animation" style={{ marginRight: '8px' }} />
@@ -430,8 +437,43 @@ export const AIAdvisorPage: React.FC = () => {
             transform: 'translateX(-50%)', 
             width: 'calc(100% - 48px)', 
             maxWidth: '800px',
-            zIndex: 20 
+            zIndex: 20,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
           }}>
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px',
+              justifyContent: 'center',
+            }}>
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={isSending}
+                  onClick={() => !isSending && sendMessage(prompt)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '999px',
+                    border: '1px solid rgba(220, 190, 140, 0.25)',
+                    background: 'rgba(15, 15, 15, 0.8)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    color: isSending ? 'rgba(255,255,255,0.35)' : 'rgba(220, 190, 140, 0.92)',
+                    fontSize: '0.75rem',
+                    fontWeight: 500,
+                    letterSpacing: '0.02em',
+                    cursor: isSending ? 'not-allowed' : 'pointer',
+                    transition: 'all 0.2s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
             <div className="chat-input-wrapper" style={{ 
               display: 'flex', 
               alignItems: 'center', 

@@ -13,70 +13,80 @@ import { GoalList } from '../../components/dashboard-premium/GoalList';
 import { QuickActions } from '../../components/dashboard-premium/QuickActions';
 import { QuickActionPanel, ActionType } from '../../components/dashboard-premium/QuickActionPanel';
 import { useDashboard } from '../../context/DashboardContext';
+import { apiClient } from '../../api/client';
+import { getStoredUser, setStoredUser } from '../../utils/auth';
 import { Check } from 'lucide-react';
 
 const Overview: React.FC = () => {
-  const [userName, setUserName] = useState('');
+  const [userName, setUserName] = useState(() => getStoredUser()?.name || 'User');
   const [activeAction, setActiveAction] = useState<ActionType>(null);
   const [toastConfig, setToastConfig] = useState<{ message: string; type: 'success' | 'decline' } | null>(null);
 
-  const { refresh } = useDashboard();
+  const { refresh, summaryRange, addExpense } = useDashboard();
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const userData = localStorage.getItem('finwise_user');
-    if (userData) {
-      try {
-        const parsed = JSON.parse(userData);
-        setUserName(parsed.name || 'User');
-      } catch (e) {
-        setUserName('User');
-      }
-    } else {
-      setUserName('User');
+    let mounted = true;
+    const stored = getStoredUser();
+    if (stored?.name) {
+      setUserName(stored.name);
     }
+
+    apiClient.get('/auth/me')
+      .then((res) => {
+        if (mounted && res.data?.user?.name) {
+          setUserName(res.data.user.name);
+          setStoredUser(res.data.user);
+        }
+      })
+      .catch(() => {
+        // Fallback to stored user already initialized
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const handleActionSuccess = async (data: any, actionType: ActionType) => {
     try {
       if (actionType === 'expense') {
-        const { apiClient } = await import('../../api/client');
-        await apiClient.post('/expenses', {
-          amount: data.amount,
-          categoryName: data.category,
-          date: data.date,
-          paymentMethod: data.method || 'OTHER',
-          notes: data.note,
-        });
+        await addExpense(data);
       } else if (actionType === 'income') {
-        const { apiClient } = await import('../../api/client');
         await apiClient.post('/incomes', {
           amount: data.amount,
           source: data.source,
           date: data.date,
           description: data.description,
         });
+        window.dispatchEvent(new Event('incomeAdded'));
+        refresh();
       } else if (actionType === 'goal') {
-        const { apiClient } = await import('../../api/client');
         await apiClient.post('/goals', {
           name: data.name,
           targetAmount: data.target,
-          targetDate: data.date,
+          currentAmount: data.current || 0,
+          targetDate: data.date ? `${data.date}-01` : undefined,
+          category: data.category || 'Personal',
+          priority: data.priority || 'MEDIUM',
         });
+        window.dispatchEvent(new Event('goalAdded'));
+        refresh();
       } else if (actionType === 'investment') {
-        const { investmentApi } = await import('../../api/investmentService');
-        await investmentApi.createPlan({
-          name: data.goal || 'General Investment',
+        await apiClient.post('/investments/plans', {
+          name: data.goal || 'Monthly Investment Plan',
           assetType: 'MUTUAL_FUND',
           plannedAmount: data.amount,
-          status: 'ACTIVE',
+          contributionFreq: 'MONTHLY',
+          notes: `Risk: ${data.risk}, Horizon: ${data.horizon} years`,
         });
+        window.dispatchEvent(new Event('investmentAdded'));
+        refresh();
       }
-      refresh();
-      setToastConfig({ message: 'Action completed successfully', type: 'success' });
+      setToastConfig({ message: 'Action completed and saved successfully', type: 'success' });
     } catch (err: any) {
-      console.error('Quick action failed:', err);
-      setToastConfig({ message: err.message || 'Failed to save record', type: 'decline' });
+      console.error('Failed to save quick action record:', err);
+      setToastConfig({ message: err?.response?.data?.message || err?.message || 'Failed to save', type: 'decline' });
     } finally {
       setTimeout(() => setToastConfig(null), 3500);
     }
@@ -96,7 +106,7 @@ const Overview: React.FC = () => {
     <>
       <div className="dashboard-content-grid">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '24px' }}>
-          <DashboardHeader userName={userName} />
+          <DashboardHeader userName={userName} summaryRange={summaryRange} />
           <div style={{ paddingTop: '16px' }}>
             <QuickActions onActionClick={(a) => setActiveAction(a as ActionType)} />
           </div>

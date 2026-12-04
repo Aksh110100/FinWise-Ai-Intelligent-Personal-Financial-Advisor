@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
+import { SavingService } from './saving.service';
 
 // ─── Date Utilities ───────────────────────────────────────────────────────────
 
@@ -65,6 +66,8 @@ export class DashboardService {
    * All values sourced from persisted DB records.
    */
   static async getSummary(userId: string, range = 'THIS_MONTH') {
+    await SavingService.syncMonthlySurplusSavings(userId);
+
     const { start, end } = getRangeDates(range);
 
     // Previous period (same duration)

@@ -6,18 +6,33 @@ interface GoalFormProps {
   onSuccess: (data: any, name: string) => void;
 }
 
+const GOAL_CATEGORIES = [
+  { value: 'Personal', label: 'Personal' },
+  { value: 'Emergency', label: 'Emergency' },
+  { value: 'Vehicle', label: 'Vehicle' },
+  { value: 'Travel', label: 'Travel' },
+  { value: 'Electronics', label: 'Electronics' },
+  { value: 'Home', label: 'Home' },
+  { value: 'Education', label: 'Education' },
+  { value: 'Other', label: 'Other' },
+];
+
 export const GoalForm: React.FC<GoalFormProps> = ({ onCancel, onSuccess }) => {
   const [name, setName] = useState('');
+  const [category, setCategory] = useState('Personal');
   const [target, setTarget] = useState('');
-  const [current, setCurrent] = useState('');
-  const [date, setDate] = useState('');
-  const [priority, setPriority] = useState('Medium');
+  const [current, setCurrent] = useState('0');
+  const [date, setDate] = useState(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 12);
+    return d.toISOString().slice(0, 7);
+  });
+  const [priority, setPriority] = useState('MEDIUM');
   const [error, setError] = useState('');
 
   const targetNum = parseFloat(target) || 0;
   const currentNum = parseFloat(current) || 0;
-  
-  // Calculate Progress Preview
+
   const progressPct = targetNum > 0 ? Math.min(100, Math.round((currentNum / targetNum) * 100)) : 0;
   const showPreview = name.length > 0 && targetNum > 0;
 
@@ -31,8 +46,12 @@ export const GoalForm: React.FC<GoalFormProps> = ({ onCancel, onSuccess }) => {
       setError('Target amount must be greater than 0.');
       return;
     }
+    if (currentNum < 0) {
+      setError('Initial saved amount cannot be negative.');
+      return;
+    }
     if (currentNum > targetNum) {
-      setError('Current savings cannot exceed the target amount.');
+      setError('Initial saved amount cannot exceed the target amount.');
       return;
     }
     if (!date) {
@@ -40,8 +59,16 @@ export const GoalForm: React.FC<GoalFormProps> = ({ onCancel, onSuccess }) => {
       return;
     }
 
-    const data = { name, target: targetNum, current: currentNum, date, priority, progress: progressPct };
-    onSuccess(data, name.toUpperCase());
+    const data = {
+      name: name.trim(),
+      category,
+      target: targetNum,
+      current: currentNum,
+      date,
+      priority,
+      progress: progressPct,
+    };
+    onSuccess(data, name.trim().toUpperCase());
   };
 
   return (
@@ -53,22 +80,45 @@ export const GoalForm: React.FC<GoalFormProps> = ({ onCancel, onSuccess }) => {
 
       <div className="qa-form-group stagger-1">
         <label>GOAL NAME</label>
-        <input 
-          type="text" 
-          placeholder="e.g. Emergency Fund" 
+        <input
+          type="text"
+          placeholder="e.g. Emergency Fund"
           value={name}
           onChange={(e) => { setName(e.target.value); setError(''); }}
           autoFocus
         />
       </div>
 
-      <div className="qa-form-group stagger-2">
+      <div className="qa-form-row stagger-2">
+        <div className="qa-form-group">
+          <label>CATEGORY</label>
+          <CustomSelect
+            value={category}
+            onChange={(val) => setCategory(val)}
+            options={GOAL_CATEGORIES}
+          />
+        </div>
+        <div className="qa-form-group">
+          <label>PRIORITY</label>
+          <CustomSelect
+            value={priority}
+            onChange={(val) => setPriority(val)}
+            options={[
+              { value: 'HIGH', label: 'HIGH' },
+              { value: 'MEDIUM', label: 'MEDIUM' },
+              { value: 'LOW', label: 'LOW' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="qa-form-group stagger-3">
         <label>TARGET AMOUNT</label>
         <div className="qa-amount-input">
           <span>₹</span>
-          <input 
-            type="number" 
-            placeholder="0.00" 
+          <input
+            type="number"
+            placeholder="0.00"
             value={target}
             onChange={(e) => { setTarget(e.target.value); setError(''); }}
             step="0.01"
@@ -76,39 +126,27 @@ export const GoalForm: React.FC<GoalFormProps> = ({ onCancel, onSuccess }) => {
         </div>
       </div>
 
-      <div className="qa-form-group stagger-3">
-        <label>CURRENT SAVINGS</label>
-        <div className="qa-amount-input" style={{ fontSize: '1.25rem', height: '40px' }}>
-          <span>₹</span>
-          <input 
-            type="number" 
-            placeholder="0.00" 
-            value={current}
-            onChange={(e) => { setCurrent(e.target.value); setError(''); }}
-            step="0.01"
-          />
-        </div>
-      </div>
-
       <div className="qa-form-row stagger-4">
         <div className="qa-form-group">
-          <label>TARGET DATE</label>
-          <input 
-            type="month" 
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          <label>INITIAL SAVED AMOUNT</label>
+          <div className="qa-amount-input" style={{ fontSize: '1.25rem', height: '42px' }}>
+            <span>₹</span>
+            <input
+              type="number"
+              placeholder="0"
+              value={current}
+              onChange={(e) => { setCurrent(e.target.value); setError(''); }}
+              step="0.01"
+              min="0"
+            />
+          </div>
         </div>
         <div className="qa-form-group">
-          <label>PRIORITY</label>
-          <CustomSelect 
-            value={priority}
-            onChange={(val) => setPriority(val)}
-            options={[
-              { value: 'Low', label: 'Low' },
-              { value: 'Medium', label: 'Medium' },
-              { value: 'High', label: 'High' },
-            ]}
+          <label>TARGET DATE</label>
+          <input
+            type="month"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
           />
         </div>
       </div>

@@ -187,6 +187,31 @@ export class InvestmentService {
       }
     });
   }
+
+  async updatePlan(userId: string, id: string, data: any) {
+    const existing = await prisma.investmentPlan.findFirst({ where: { id, userId } });
+    if (!existing) throw new Error('Investment plan not found');
+    const updateData: any = {};
+    if (data.name !== undefined) updateData.name = data.name;
+    if (data.assetType !== undefined) updateData.assetType = data.assetType as InvestmentType;
+    if (data.plannedAmount !== undefined) updateData.plannedAmount = new Prisma.Decimal(data.plannedAmount);
+    if (data.targetDate !== undefined) updateData.targetDate = data.targetDate ? new Date(data.targetDate) : null;
+    if (data.contributionFreq !== undefined) updateData.contributionFreq = data.contributionFreq;
+    if (data.notes !== undefined) updateData.notes = data.notes;
+    if (data.status !== undefined) updateData.status = data.status;
+
+    return prisma.investmentPlan.update({
+      where: { id },
+      data: updateData,
+    });
+  }
+
+  async deletePlan(userId: string, id: string) {
+    const existing = await prisma.investmentPlan.findFirst({ where: { id, userId } });
+    if (!existing) throw new Error('Investment plan not found');
+    await prisma.investmentPlan.delete({ where: { id } });
+    return { success: true };
+  }
   
   async getReview(userId: string) {
      const summary = await this.getSummary(userId);

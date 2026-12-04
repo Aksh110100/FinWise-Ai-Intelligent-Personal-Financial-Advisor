@@ -6,6 +6,7 @@ import { ExpensesSummary } from '../../components/dashboard-premium/expenses/Exp
 import { ExpenseFilters, FilterState } from '../../components/dashboard-premium/expenses/ExpenseFilters';
 import { ExpenseGraph } from '../../components/dashboard-premium/expenses/ExpenseGraph';
 import { CategoryAnalysis } from '../../components/dashboard-premium/expenses/CategoryAnalysis';
+import { SpendingDonutCard, BreakdownSlice } from '../../components/dashboard-premium/expenses/SpendingDonutCard';
 import { TransactionList } from '../../components/dashboard-premium/expenses/TransactionList';
 import { AIExpenseAnalysis } from '../../components/dashboard-premium/expenses/AIExpenseAnalysis';
 import { TransactionDetailPanel } from '../../components/dashboard-premium/expenses/TransactionDetailPanel';
@@ -15,17 +16,55 @@ import { Plus } from 'lucide-react';
 import { Transaction } from '../../data/mockTransactions';
 import { useExpenses } from '../../hooks/useExpenses';
 
+function formatPaymentLabel(method?: string | null): string {
+  if (!method) return 'Other';
+  const upper = method.toUpperCase();
+  if (upper === 'UPI') return 'UPI';
+  if (upper === 'CASH') return 'Cash';
+  if (upper === 'CREDIT_CARD') return 'Credit Card';
+  if (upper === 'DEBIT_CARD') return 'Debit Card';
+  if (upper === 'BANK_TRANSFER') return 'Net Banking';
+  if (upper === 'WALLET') return 'Wallet';
+  return 'Other';
+}
+
+function buildBreakdownSlices(
+  txs: Transaction[],
+  getKey: (tx: Transaction) => string
+): BreakdownSlice[] {
+  const total = txs.reduce((sum, tx) => sum + tx.amount, 0);
+  const map = new Map<string, { amount: number; count: number }>();
+
+  txs.forEach((tx) => {
+    const key = getKey(tx) || 'Other';
+    const curr = map.get(key) || { amount: 0, count: 0 };
+    curr.amount += tx.amount;
+    curr.count += 1;
+    map.set(key, curr);
+  });
+
+  return Array.from(map.entries())
+    .map(([name, val]) => ({
+      name,
+      amount: val.amount,
+      count: val.count,
+      percentage: total > 0 ? (val.amount / total) * 100 : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
 const Expenses: React.FC = () => {
   const [filters, setFilters] = useState<FilterState>({
     search: '',
     category: 'All categories',
     paymentMethod: 'All',
-    dateRange: '1M'
+    dateRange: 'THIS_MONTH'
   });
 
-  const { expenses, summary, loading, error, addExpense, deleteExpense } = useExpenses(filters);
+  const { expenses, summary, loading, error, addExpense, updateExpense, deleteExpense } = useExpenses(filters);
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [activeAction, setActiveAction] = useState<ActionType>(null);
   
   useEffect(() => {
@@ -33,12 +72,17 @@ const Expenses: React.FC = () => {
   }, []);
 
   const handleClearFilters = () => {
-    setFilters({ search: '', category: 'All categories', paymentMethod: 'All', dateRange: '1M' });
+    setFilters({ search: '', category: 'All categories', paymentMethod: 'All', dateRange: 'THIS_MONTH' });
   };
 
   const handleAddExpenseSuccess = async (data: any, actionType: ActionType) => {
     if (actionType === 'expense') {
-      await addExpense(data);
+      if (editingTx?.id) {
+        await updateExpense(editingTx.id, data);
+        setEditingTx(null);
+      } else {
+        await addExpense(data);
+      }
     }
   };
 
@@ -54,9 +98,20 @@ const Expenses: React.FC = () => {
     note: e.description || e.notes || ''
   }));
 
+  const hasSubFilter = Boolean(filters.search || filters.category !== 'All categories' || filters.paymentMethod !== 'All');
+  const filteredTotal = mappedTransactions.reduce((sum, tx) => sum + tx.amount, 0);
+  const displayTotal = hasSubFilter ? filteredTotal : (summary?.totalSpending ?? filteredTotal);
+
   const mappedDashboardData = {
     overview: {
-      monthlyExpenses: `₹${summary?.totalSpending?.toLocaleString('en-IN') || '0'}`,
+      monthlyExpenses: `₹${Number(displayTotal).toLocaleString('en-IN')}`,
+      dailyAverage: hasSubFilter
+        ? filteredTotal / (new Date().getDate() || 1)
+        : (summary?.dailyAverage ?? 0),
+      transactionCount: hasSubFilter
+        ? mappedTransactions.length
+        : (summary?.transactionCount ?? mappedTransactions.length),
+      largestCategory: hasSubFilter ? null : summary?.largestCategory,
     },
     spending: (summary?.categoryBreakdown || []).map((cat: any) => ({
       category: cat.name,
@@ -66,15 +121,14 @@ const Expenses: React.FC = () => {
   };
 
   // Convert spending to proportional data
-  const categoryData = (summary?.categoryBreakdown || []).map((cat: any) => {
-    const totalExp = summary?.totalSpending || 0;
-    const percentage = totalExp > 0 ? Math.round((cat.amount / totalExp) * 100) : 0;
-    return {
-      category: cat.name,
-      amount: `₹${cat.amount.toLocaleString('en-IN')}`,
-      percentage
-    };
-  }).sort((a: any, b: any) => b.percentage - a.percentage);
+  const categorySlices = buildBreakdownSlices(mappedTransactions, (tx) => tx.category || 'Uncategorized');
+  const paymentSlices = buildBreakdownSlices(mappedTransactions, (tx) => formatPaymentLabel(tx.paymentMethod));
+
+  const categoryData = categorySlices.map((cat) => ({
+    category: cat.name,
+    amount: `₹${Math.round(cat.amount).toLocaleString('en-IN')}`,
+    percentage: Math.round(cat.percentage),
+  }));
 
   if (loading && expenses.length === 0 && !summary) {
     return (
@@ -105,7 +159,7 @@ const Expenses: React.FC = () => {
           <h1>EXPENSES</h1>
           <p>Track where your money goes.</p>
         </div>
-        <button className="premium-btn primary" onClick={() => setActiveAction('expense')}>
+        <button className="premium-btn primary" onClick={() => { setEditingTx(null); setActiveAction('expense'); }}>
           <Plus size={16} />
           <span>ADD EXPENSE</span>
         </button>
@@ -127,7 +181,27 @@ const Expenses: React.FC = () => {
         {/* Graph Section */}
         <div className="expenses-panel" style={{ gridColumn: '1 / -1' }}>
           <div className="panel-header">SPENDING OVERVIEW</div>
-          <ExpenseGraph filters={filters} />
+          <ExpenseGraph filters={filters} transactions={mappedTransactions} />
+        </div>
+
+        {/* Category Breakdown Donut */}
+        <div className="expenses-panel">
+          <div className="panel-header">SPENDING BY CATEGORY</div>
+          <SpendingDonutCard
+            slices={categorySlices}
+            emptyMessage="No category spending for this filter"
+            centerLabel="CATEGORIES"
+          />
+        </div>
+
+        {/* Payment Method Breakdown Donut */}
+        <div className="expenses-panel">
+          <div className="panel-header">SPENDING BY PAYMENT METHOD</div>
+          <SpendingDonutCard
+            slices={paymentSlices}
+            emptyMessage="No payment method data for this filter"
+            centerLabel="PAYMENTS"
+          />
         </div>
 
         {/* Category Analysis */}
@@ -159,6 +233,11 @@ const Expenses: React.FC = () => {
       <TransactionDetailPanel 
         transaction={selectedTx} 
         onClose={() => setSelectedTx(null)} 
+        onEdit={(tx) => {
+          setSelectedTx(null);
+          setEditingTx(tx);
+          setActiveAction('expense');
+        }}
         onDelete={async (id) => {
           await deleteExpense(id);
           setSelectedTx(null);
@@ -168,7 +247,8 @@ const Expenses: React.FC = () => {
       <QuickActionPanel 
         isOpen={activeAction !== null} 
         activeAction={activeAction} 
-        onClose={() => setActiveAction(null)} 
+        initialExpense={editingTx}
+        onClose={() => { setActiveAction(null); setEditingTx(null); }} 
         onSuccess={handleAddExpenseSuccess} 
       />
     </>

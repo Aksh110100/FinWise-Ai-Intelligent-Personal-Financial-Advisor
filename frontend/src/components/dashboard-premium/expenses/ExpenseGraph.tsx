@@ -1,38 +1,136 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import { apiClient } from '../../../api/client';
-const SVG_WIDTH = 800;
-const SVG_HEIGHT = 240;
+import { useDashboard } from '../../../context/DashboardContext';
+import { Transaction } from '../../../data/mockTransactions';
 
 interface ExpenseGraphProps {
   filters: any;
+  transactions?: Transaction[];
 }
 
-export const ExpenseGraph: React.FC<ExpenseGraphProps> = ({ filters }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const pathRef = useRef<SVGPathElement>(null);
-  
+function mapPaymentMethodParam(method?: string): string | undefined {
+  if (!method || method === 'All') return undefined;
+  if (method === 'Bank Transfer') return 'BANK_TRANSFER';
+  if (method === 'Card') return 'CREDIT_CARD';
+  return method.toUpperCase().replace(/\s+/g, '_');
+}
+
+function formatAxisDate(dateStr: string, range: string): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (isNaN(d.getTime())) return dateStr;
+  const upper = (range || 'THIS_MONTH').toUpperCase();
+  if (upper === '6M' || upper === '1Y' || upper === 'ALL') {
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+function formatYAxisINR(value: number): string {
+  if (value === 0) return '₹0';
+  return `₹${Math.round(value).toLocaleString('en-IN')}`;
+}
+
+const SpendingTooltip = ({ active, payload }: any) => {
+  if (!active || !payload || !payload.length) return null;
+  const point = payload[0]?.payload;
+  if (!point) return null;
+
+  const formattedDate = new Date(`${point.date}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  return (
+    <div
+      style={{
+        background: 'rgba(12, 14, 18, 0.96)',
+        border: '1px solid rgba(212, 175, 55, 0.3)',
+        borderRadius: '10px',
+        padding: '12px 16px',
+        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.6)',
+        minWidth: '175px',
+      }}
+    >
+      <div
+        style={{
+          color: '#8A8A8A',
+          fontSize: '0.75rem',
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          marginBottom: '6px',
+        }}
+      >
+        {formattedDate}
+      </div>
+      <div style={{ marginBottom: point.expenses?.length ? '10px' : 0 }}>
+        <div style={{ color: '#8A8A8A', fontSize: '0.75rem' }}>Total spent</div>
+        <div
+          style={{
+            fontFamily: 'var(--font-primary)',
+            fontSize: '1.2rem',
+            fontWeight: 600,
+            color: '#D4AF37',
+          }}
+        >
+          ₹{Number(point.total || 0).toLocaleString('en-IN')}
+        </div>
+      </div>
+
+      {point.expenses && point.expenses.length > 0 && (
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          {point.expenses.slice(0, 5).map((exp: any, idx: number) => (
+            <div key={exp.id || idx} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '0.8rem' }}>
+              <span style={{ color: '#A8A8A8' }}>{exp.category || exp.description}</span>
+              <span style={{ color: '#F5F5F5', fontWeight: 500 }}>₹{Number(exp.amount).toLocaleString('en-IN')}</span>
+            </div>
+          ))}
+          {point.expenses.length > 5 && (
+            <div style={{ fontSize: '0.72rem', color: '#8A8A8A' }}>+{point.expenses.length - 5} more</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const ExpenseGraph: React.FC<ExpenseGraphProps> = ({ filters, transactions }) => {
+  const { expenseRevision } = useDashboard();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pointsData, setPointsData] = useState<any[]>([]);
-  
-  const [trackerState, setTrackerState] = useState<{ svgX: number; svgY: number; dataIndex: number; value: number } | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    
+
     const fetchAnalytics = async () => {
       try {
         setLoading(true);
         setError(null);
-        
+
         const queryParams = new URLSearchParams();
-        queryParams.append('range', filters.dateRange || '1M');
-        if (filters.category && filters.category !== 'All categories') queryParams.append('categoryName', filters.category);
-        if (filters.paymentMethod && filters.paymentMethod !== 'All') queryParams.append('paymentMethod', filters.paymentMethod);
-        
+        queryParams.append('range', filters.dateRange || 'THIS_MONTH');
+        if (filters.category && filters.category !== 'All categories') {
+          queryParams.append('categoryName', filters.category);
+        }
+        const mappedPayment = mapPaymentMethodParam(filters.paymentMethod);
+        if (mappedPayment) {
+          queryParams.append('paymentMethod', mappedPayment);
+        }
+
         const res = await apiClient.get(`/expenses/analytics/spending-overview?${queryParams.toString()}`);
         const json = res.data;
-        
+
         if (isMounted) {
           if (json.success) {
             setPointsData(json.points || []);
@@ -40,15 +138,15 @@ export const ExpenseGraph: React.FC<ExpenseGraphProps> = ({ filters }) => {
             setError(json.message || 'Failed to fetch graph data');
           }
         }
-      } catch (err) {
+      } catch {
         if (isMounted) setError('Network error');
       } finally {
         if (isMounted) setLoading(false);
       }
     };
-    
+
     fetchAnalytics();
-    
+
     const handleRefresh = () => {
       fetchAnalytics();
     };
@@ -63,163 +161,123 @@ export const ExpenseGraph: React.FC<ExpenseGraphProps> = ({ filters }) => {
       window.removeEventListener('expenseDeleted', handleRefresh);
       window.removeEventListener('expenseUpdated', handleRefresh);
     };
-  }, [filters]);
+  }, [filters.dateRange, filters.category, filters.paymentMethod, expenseRevision]);
+
+  // If search text is active, overlay filtered transactions onto the same date timeline
+  const chartData = useMemo(() => {
+    const searchQuery = (filters.search || '').trim().toLowerCase();
+    if (!searchQuery || !transactions) {
+      return pointsData;
+    }
+
+    const byDate = new Map<string, { total: number; expenses: any[] }>();
+    transactions.forEach((tx) => {
+      const matches =
+        tx.merchant.toLowerCase().includes(searchQuery) ||
+        tx.category.toLowerCase().includes(searchQuery) ||
+        (tx.note || '').toLowerCase().includes(searchQuery);
+      if (!matches) return;
+      const dStr = new Date(tx.date).toISOString().split('T')[0];
+      const bucket = byDate.get(dStr) || { total: 0, expenses: [] };
+      bucket.total += tx.amount;
+      bucket.expenses.push({
+        id: tx.id,
+        description: tx.merchant,
+        category: tx.category,
+        amount: tx.amount,
+      });
+      byDate.set(dStr, bucket);
+    });
+
+    return pointsData.map((pt) => {
+      const matched = byDate.get(pt.date);
+      return matched
+        ? { date: pt.date, total: matched.total, expenses: matched.expenses }
+        : { date: pt.date, total: 0, expenses: [] };
+    });
+  }, [pointsData, filters.search, transactions]);
 
   if (error) {
     return (
-      <div style={{ position: 'relative', width: '100%', height: '240px', marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: '100%', height: '270px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p style={{ color: 'var(--text-negative)', opacity: 0.8 }}>Unable to load spending data</p>
       </div>
     );
   }
 
-  if (loading && pointsData.length === 0) {
+  if (loading && chartData.length === 0) {
     return (
-      <div style={{ position: 'relative', width: '100%', height: '240px', marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: '100%', height: '270px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>Loading...</p>
       </div>
     );
   }
 
-  if (pointsData.length === 0) {
+  if (chartData.length === 0) {
     return (
-      <div style={{ position: 'relative', width: '100%', height: '240px', marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: '100%', height: '270px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>No expense data available yet.</p>
       </div>
     );
   }
 
-  // Extract max value
-  const maxValue = Math.max(...pointsData.map(d => Number(d.total))) * 1.2 || 1;
-
-  const points = pointsData.map((d, i) => {
-    const x = pointsData.length === 1 ? SVG_WIDTH / 2 : (i / (pointsData.length - 1)) * SVG_WIDTH;
-    const y = SVG_HEIGHT - (Number(d.total) / maxValue) * SVG_HEIGHT;
-    return { x, y, ...d };
-  });
-
-  const pathData = `M 0,${SVG_HEIGHT} ` + points.map((p, i) => {
-    if (i === 0) return `L ${p.x},${p.y}`;
-    const prev = points[i - 1];
-    const cpX = (prev.x + p.x) / 2;
-    return `C ${cpX},${prev.y} ${cpX},${p.y} ${p.x},${p.y}`;
-  }).join(' ');
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!containerRef.current || !pathRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-    const ratio = x / rect.width;
-    const svgX = ratio * SVG_WIDTH;
-
-    let minL = 0;
-    let maxL = pathRef.current.getTotalLength();
-    let targetL = maxL / 2;
-    let point = pathRef.current.getPointAtLength(targetL);
-    
-    // Fast binary search to find length matching the mouse's X coordinate
-    for (let i = 0; i < 12; i++) {
-      if (point.x < svgX) minL = targetL;
-      else maxL = targetL;
-      targetL = (minL + maxL) / 2;
-      point = pathRef.current.getPointAtLength(targetL);
-    }
-    
-    const dataIndex = Math.min(Math.max(0, Math.round(ratio * (points.length - 1))), points.length - 1);
-    const interpolatedValue = Math.round(maxValue - (point.y / SVG_HEIGHT) * maxValue);
-    
-    setTrackerState({ svgX, svgY: point.y, dataIndex, value: interpolatedValue });
-  };
-
-  const handleMouseLeave = () => {
-    setTrackerState(null);
-  };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-      <div 
-        ref={containerRef}
-        style={{ position: 'relative', width: '100%', height: '240px', marginTop: '10px' }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-      >
-      <svg width="100%" height="100%" viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`} preserveAspectRatio="none">
-        
-        {/* Subtle grid lines */}
-        <line x1="0" y1={SVG_HEIGHT} x2={SVG_WIDTH} y2={SVG_HEIGHT} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-        <line x1="0" y1={SVG_HEIGHT / 2} x2={SVG_WIDTH} y2={SVG_HEIGHT / 2} stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="4 4" />
-        <line x1="0" y1="0" x2={SVG_WIDTH} y2="0" stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="4 4" />
-
-        {/* The line */}
-        <path 
-          ref={pathRef}
-          d={pathData} 
-          fill="none" 
-          stroke="var(--text-primary)" 
-          strokeWidth="3"
-          style={{ filter: 'drop-shadow(0px 8px 16px rgba(255,255,255,0.2))' }}
-        />
-
-        {/* Tracker */}
-        {trackerState && (
-          <g transform={`translate(${trackerState.svgX}, 0)`}>
-            <line 
-              x1="0" y1="0" x2="0" y2={SVG_HEIGHT} 
-              stroke="var(--accent-gold)" 
-              strokeWidth="1" 
-              strokeDasharray="4 4" 
-            />
-            <circle cx="0" cy={trackerState.svgY} r="6" fill="#050505" stroke="var(--accent-gold)" strokeWidth="2" />
-          </g>
-        )}
-      </svg>
-
-      {/* Tooltip HTML for better text rendering */}
-      {trackerState && (
-        <div 
-          style={{
-            position: 'absolute',
-            left: `${(trackerState.svgX / SVG_WIDTH) * 100}%`,
-            top: '-20px',
-            transform: `translate(${trackerState.svgX > SVG_WIDTH / 2 ? '-110%' : '10%'}, -100%)`,
-            background: 'rgba(12,12,12,0.95)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap',
-            zIndex: 10,
-            minWidth: '160px',
-            transition: 'transform 0.1s ease-out'
-          }}
-        >
-          <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '8px', textTransform: 'uppercase' }}>
-            {new Date(points[trackerState.dataIndex].date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-          </div>
-          <div style={{ marginBottom: '12px' }}>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Total spent</span>
-            <div style={{ fontFamily: 'var(--font-primary)', fontSize: '1.25rem', color: 'var(--text-primary)' }}>
-              ₹{trackerState.value.toLocaleString('en-IN')}
-            </div>
-          </div>
-          
-          {points[trackerState.dataIndex].expenses.length > 0 ? (
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '8px' }}>
-              {points[trackerState.dataIndex].expenses.map((exp: any) => (
-                <div key={exp.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '20px', marginBottom: '4px' }}>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{exp.description}</span>
-                  <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>₹{Number(exp.amount).toLocaleString('en-IN')}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-              No expenses
-            </div>
-          )}
-        </div>
-      )}
-      </div>
+    <div style={{ width: '100%', height: '280px', marginTop: '8px' }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ top: 12, right: 16, left: 8, bottom: 4 }}>
+          <defs>
+            <linearGradient id="spendingGoldGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#D4AF37" stopOpacity={0.28} />
+              <stop offset="95%" stopColor="#D4AF37" stopOpacity={0.0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="rgba(255, 255, 255, 0.06)" strokeDasharray="4 4" vertical={false} />
+          <XAxis
+            dataKey="date"
+            tickFormatter={(val) => formatAxisDate(val, filters.dateRange)}
+            stroke="rgba(255, 255, 255, 0.12)"
+            tick={{ fill: '#8A8A8A', fontSize: 11 }}
+            tickLine={false}
+            axisLine={{ stroke: 'rgba(255, 255, 255, 0.1)' }}
+            minTickGap={28}
+          />
+          <YAxis
+            tickFormatter={formatYAxisINR}
+            stroke="rgba(255, 255, 255, 0.12)"
+            tick={{ fill: '#8A8A8A', fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            width={68}
+            allowDecimals={false}
+          />
+          <Tooltip
+            content={<SpendingTooltip />}
+            cursor={{ stroke: 'rgba(212, 175, 55, 0.45)', strokeWidth: 1, strokeDasharray: '4 4' }}
+          />
+          <Area
+            type="monotone"
+            dataKey="total"
+            stroke="#E3B873"
+            strokeWidth={2.5}
+            fill="url(#spendingGoldGradient)"
+            activeDot={{ r: 5, fill: '#0F1115', stroke: '#D4AF37', strokeWidth: 2 }}
+            dot={(props: any) => {
+              if (!props.payload || props.payload.total <= 0) return <g key={props.key} />;
+              return (
+                <circle
+                  key={props.key}
+                  cx={props.cx}
+                  cy={props.cy}
+                  r={3.5}
+                  fill="#D4AF37"
+                  stroke="#0F1115"
+                  strokeWidth={1.5}
+                />
+              );
+            }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 };

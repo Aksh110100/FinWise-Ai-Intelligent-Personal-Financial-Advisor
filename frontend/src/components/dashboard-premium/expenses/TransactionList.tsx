@@ -32,18 +32,14 @@ export const TransactionList: React.FC<TransactionListProps> = ({ transactions, 
       result = result.filter(tx => tx.category === filters.category);
     }
 
-    // Payment Method
+    // Payment Method (handles both UI labels and backend enum values)
     if (filters.paymentMethod !== 'All') {
-      result = result.filter(tx => tx.paymentMethod === filters.paymentMethod);
-    }
-
-    // Date Range (simple mock logic for demo)
-    const now = new Date();
-    if (filters.dateRange === 'Today') {
-      result = result.filter(tx => new Date(tx.date).toDateString() === now.toDateString());
-    } else if (filters.dateRange === 'This week') {
-      const weekAgo = new Date(now.setDate(now.getDate() - 7));
-      result = result.filter(tx => new Date(tx.date) >= weekAgo);
+      const target = filters.paymentMethod === 'Bank Transfer'
+        ? 'BANK_TRANSFER'
+        : filters.paymentMethod === 'Card'
+          ? 'CREDIT_CARD'
+          : filters.paymentMethod.toUpperCase().replace(/\s+/g, '_');
+      result = result.filter(tx => (tx.paymentMethod || '').toUpperCase() === target);
     }
 
     // Sort

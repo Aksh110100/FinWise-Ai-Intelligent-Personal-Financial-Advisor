@@ -1,8 +1,28 @@
 import React from 'react';
 import { useReportContext } from '../../contexts/ReportContext';
+import { getStoredUser } from '../../utils/auth';
 
 export const ReportHero: React.FC = () => {
-  const { snapshot, loading, period } = useReportContext();
+  const { snapshot, loading, period, reportType } = useReportContext();
+  const storedUser = getStoredUser();
+
+  const userName = snapshot?.user?.name || storedUser?.name || 'FinWise Member';
+  const dateRangeLabel = snapshot?.period?.dateRangeLabel || period;
+  const generatedStr = snapshot?.generatedAt
+    ? new Date(snapshot.generatedAt).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 
   const getCashFlowDisplay = () => {
     if (loading || !snapshot) return { val: 'Loading...', color: '' };
@@ -10,7 +30,7 @@ export const ReportHero: React.FC = () => {
     const isPos = netCashFlow >= 0;
     return {
       val: `${isPos ? '+' : '-'}₹${Math.abs(Math.round(netCashFlow)).toLocaleString('en-IN')}`,
-      color: isPos ? 'text-emerald' : 'text-rose'
+      color: isPos ? 'text-emerald' : 'text-rose',
     };
   };
 
@@ -24,18 +44,21 @@ export const ReportHero: React.FC = () => {
   return (
     <div className="report-hero-section">
       <div className="report-hero-left">
-        <span className="report-eyebrow">Financial Intelligence / Reports</span>
-        <h1 className="report-hero-title">SEE THE STORY<br />BEHIND YOUR MONEY.</h1>
+        <span className="report-eyebrow">Financial Intelligence / {reportType}</span>
+        <h1 className="report-hero-title">EXECUTIVE FINANCIAL REPORT</h1>
         <p className="report-hero-subtitle">
-          Turn your financial activity into clear, actionable reports designed to help you understand where you stand and where you're heading.
+          Prepared for <strong style={{ color: '#F5F5F5' }}>{userName}</strong> · Reporting Period:{' '}
+          <strong style={{ color: '#D4AF37' }}>{dateRangeLabel}</strong> · Generated {generatedStr}
         </p>
       </div>
-      
+
       <div className="report-hero-right">
         <div className="report-summary-indicator">
           <div className="summary-indicator-block">
-            <span className="summary-indicator-label">Report Period</span>
-            <span className="summary-indicator-value" style={{ fontSize: '0.9rem', marginTop: '6px' }}>{period.toUpperCase()}</span>
+            <span className="summary-indicator-label">Timeframe</span>
+            <span className="summary-indicator-value" style={{ fontSize: '0.9rem', marginTop: '4px' }}>
+              {period.toUpperCase()}
+            </span>
           </div>
           <div className="summary-indicator-block">
             <span className="summary-indicator-label">Net Cash Flow</span>

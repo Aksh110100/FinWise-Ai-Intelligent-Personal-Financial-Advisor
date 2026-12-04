@@ -308,6 +308,101 @@
 .category-progress-fill.gold { background: var(--accent-gold); }
 .category-progress-fill.green { background: var(--text-positive); }
 
+/* Donut Breakdown Cards */
+.expense-donut-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.expense-donut-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 220px;
+}
+
+.expense-donut-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expense-donut-center-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.expense-donut-center-value {
+  font-family: var(--font-primary);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.expense-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 16px;
+}
+
+.expense-donut-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+
+.expense-donut-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.expense-donut-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.expense-donut-name {
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.expense-donut-legend-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.expense-donut-amt {
+  font-family: var(--font-primary);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.expense-donut-pct {
+  color: var(--accent-gold);
+  font-size: 0.8rem;
+  min-width: 44px;
+  text-align: right;
+}
+
 /* Transactions */
 .transactions-container {
   border: 1px solid rgba(255, 255, 255, 0.07);

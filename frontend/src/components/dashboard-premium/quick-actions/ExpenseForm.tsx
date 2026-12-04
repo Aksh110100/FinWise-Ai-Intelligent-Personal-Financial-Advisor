@@ -4,15 +4,36 @@ import { CustomSelect } from './CustomSelect';
 interface ExpenseFormProps {
   onCancel: () => void;
   onSuccess: (data: any, amountFormatted: string, category: string) => void;
+  initialData?: {
+    id?: string;
+    amount?: number;
+    category?: string;
+    date?: string;
+    paymentMethod?: string;
+    note?: string;
+  } | null;
 }
 
-export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onCancel, onSuccess }) => {
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [method, setMethod] = useState('');
-  const [note, setNote] = useState('');
+const mapMethodToLabel = (method?: string) => {
+  if (!method) return '';
+  const upper = method.toUpperCase();
+  if (upper === 'BANK_TRANSFER' || upper === 'BANK TRANSFER') return 'Bank Transfer';
+  if (upper === 'CREDIT_CARD' || upper === 'DEBIT_CARD' || upper === 'CARD') return 'Card';
+  if (upper === 'UPI') return 'UPI';
+  if (upper === 'CASH') return 'Cash';
+  return method;
+};
+
+export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onCancel, onSuccess, initialData }) => {
+  const [amount, setAmount] = useState(initialData?.amount ? String(initialData.amount) : '');
+  const [category, setCategory] = useState(initialData?.category || '');
+  const [date, setDate] = useState(
+    initialData?.date ? new Date(initialData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+  );
+  const [method, setMethod] = useState(mapMethodToLabel(initialData?.paymentMethod));
+  const [note, setNote] = useState(initialData?.note || '');
   const [error, setError] = useState('');
+  const isEditing = Boolean(initialData?.id);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +57,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onCancel, onSuccess })
     <form className="qa-form" onSubmit={handleSubmit}>
       <div className="qa-form-header stagger-0">
         <div className="qa-ambient-glow"></div>
-        <h2>ADD AN EXPENSE</h2>
+        <h2>{isEditing ? 'EDIT EXPENSE' : 'ADD AN EXPENSE'}</h2>
       </div>
 
       <div className="qa-form-group stagger-1">
@@ -112,7 +133,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onCancel, onSuccess })
 
       <div className="qa-form-actions stagger-5">
         <button type="button" className="qa-btn-cancel" onClick={onCancel}>CANCEL</button>
-        <button type="submit" className="qa-btn-primary">ADD EXPENSE →</button>
+        <button type="submit" className="qa-btn-primary">{isEditing ? 'SAVE CHANGES →' : 'ADD EXPENSE →'}</button>
       </div>
     </form>
   );

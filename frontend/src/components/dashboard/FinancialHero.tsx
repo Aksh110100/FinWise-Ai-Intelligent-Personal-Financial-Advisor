@@ -1,4 +1,5 @@
 import React from 'react';
+import { getTimeGreeting } from '../../utils/auth';
 
 interface FinancialHeroProps {
   userName: string;
@@ -20,7 +21,7 @@ export const FinancialHero: React.FC<FinancialHeroProps> = ({
   return (
     <section style={heroStyle} className="dash-anim-element delay-2">
       <div style={greetingContainerStyle}>
-        <h2 style={greetingStyle}>GOOD MORNING, {userName.toUpperCase()}.</h2>
+        <h2 style={greetingStyle}>{getTimeGreeting()}, {(userName || 'User').toUpperCase()}.</h2>
         <p style={subGreetingStyle}>
           YOUR MONEY IS<br />
           MOVING IN THE<br />

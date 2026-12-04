@@ -1,7 +1,13 @@
 import { PrismaClient, AIMessageRole } from '@prisma/client';
 import { GeminiProvider }   from './providers/gemini.provider';
 import { ChatRequestDto, ChatResponseDto } from './ai-advisor.types';
-import { detectIntent, executeTools, ToolIntent } from './tools/index';
+import { detectIntent, executeTools } from './tools/index';
+import { getFinancialSummary } from './tools/financial-summary.tool';
+import { getExpenseAnalysis } from './tools/expense-analysis.tool';
+import { getIncomeAnalysis } from './tools/income-analysis.tool';
+import { getBudgetAnalysis } from './tools/budget-analysis.tool';
+import { getSavingsAnalysis } from './tools/savings-analysis.tool';
+import { getGoalAnalysis } from './tools/goal-analysis.tool';
 
 const prisma = new PrismaClient();
 
@@ -74,15 +80,18 @@ export class AIAdvisorService {
     // ── Performance tracking ──
     let tRouter = 0, tTool = 0, tFinalGemini = 0;
 
-    // ── 4. Tool routing — detect intent and run tools ────────────────────────
+    // ── 4. Live Financial Context + Intent Tool Routing ──────────────────────
     const routerStart = Date.now();
-    const intentObj = await detectIntent(message);
+    const [intentObj, baselineSnapshot] = await Promise.all([
+      detectIntent(message),
+      this.fetchLiveFinancialSnapshot(userId),
+    ]);
     const intent = intentObj.intent;
     tRouter = Date.now() - routerStart;
     console.log(`[ROUTER] Intent selected: ${intent}`);
     console.log(`[ROUTER] Extracted entities: ${JSON.stringify(intentObj.entities)}`);
 
-    let messageToGemini = message;
+    const mergedToolResults: Record<string, any> = { ...baselineSnapshot };
     let enableSearch = false;
 
     if (intent !== 'GENERAL_FINANCE') {
@@ -92,11 +101,11 @@ export class AIAdvisorService {
       console.log(`[TOOL RESULT] Tools executed: ${Object.keys(toolResults).join(', ')}`);
       Object.entries(toolResults).forEach(([name, res]) => {
          console.log(`[TOOL RESULT] ${name} status: ${res?.status}`);
+         // Prefer intent-specific results when they returned real data (e.g. specific category or month)
+         if (res && (res.status === 'SUCCESS' || !mergedToolResults[name])) {
+           mergedToolResults[name] = res;
+         }
       });
-
-      // Build the financial data context block to append to the user's message
-      const dataBlock = buildDataContext(toolResults);
-      messageToGemini = `${message}\n\n${dataBlock}`;
 
       // Determine if Google Search grounding should be enabled
       if (intent === 'IPO') {
@@ -111,6 +120,10 @@ export class AIAdvisorService {
         }
       }
     }
+
+    // Always inject the user's verified live financial context into every request
+    const dataBlock = buildDataContext(mergedToolResults);
+    let messageToGemini = `${message}\n\n${dataBlock}`;
 
     // ── 5. Generate AI response ──────────────────────────────────────────────
     const geminiStart = Date.now();
@@ -210,6 +223,38 @@ export class AIAdvisorService {
       data: { title: cleanTitle },
     });
   }
+
+  /**
+   * Fetches a live snapshot across all user financial modules (Overview metrics,
+   * Accounts, Expenses, Income, Budgets, Savings, Goals, and Investments) so every
+   * AI prompt receives unified real-time context scoped strictly to userId.
+   */
+  private async fetchLiveFinancialSnapshot(userId: string): Promise<Record<string, any>> {
+    const [
+      financial_summary,
+      expense_analysis,
+      income_analysis,
+      budget_analysis,
+      savings_analysis,
+      goal_analysis,
+    ] = await Promise.all([
+      getFinancialSummary(userId),
+      getExpenseAnalysis(userId, { period: 'current_month' }),
+      getIncomeAnalysis(userId),
+      getBudgetAnalysis(userId, {}),
+      getSavingsAnalysis(userId),
+      getGoalAnalysis(userId, {}),
+    ]);
+
+    return {
+      financial_summary,
+      expense_analysis,
+      income_analysis,
+      budget_analysis,
+      savings_analysis,
+      goal_analysis,
+    };
+  }
 }
 
 /**
@@ -246,15 +291,58 @@ function buildDataContext(toolResults: Record<string, any>): string {
       case 'financial_summary':
         lines.push(`\n[Financial Summary — as of ${ts}]`);
         lines.push(`Month/Year: ${data.currentMonth}/${data.currentYear}`);
-        lines.push(`Monthly Income: ${data.monthlyIncome !== null ? `₹${data.monthlyIncome}` : 'No income records this month'}`);
-        lines.push(`Monthly Expenses: ${data.monthlyExpenses !== null ? `₹${data.monthlyExpenses}` : 'No expense records this month'}`);
-        lines.push(`Monthly Surplus: ${data.monthlySurplus !== null ? `₹${data.monthlySurplus}` : 'Cannot calculate (missing income or expense data)'}`);
+        lines.push(`Total Balance: ${data.totalBalance !== null ? `₹${data.totalBalance}` : '₹0'}`);
+        lines.push(`Monthly Income: ${data.monthlyIncome !== null ? `₹${data.monthlyIncome}` : (data.allTimeIncome !== null ? `₹0 this month (₹${data.allTimeIncome} all-time total)` : '₹0 (No income records)')}`);
+        lines.push(`Monthly Expenses: ${data.monthlyExpenses !== null ? `₹${data.monthlyExpenses}` : (data.allTimeExpenses !== null ? `₹0 this month (₹${data.allTimeExpenses} all-time total)` : '₹0 (No expense records)')}`);
+        if (data.allTimeIncome !== null && data.allTimeIncome !== data.monthlyIncome) {
+          lines.push(`Total All-Time Income: ₹${data.allTimeIncome}`);
+        }
+        if (data.allTimeExpenses !== null && data.allTimeExpenses !== data.monthlyExpenses) {
+          lines.push(`Total All-Time Expenses: ₹${data.allTimeExpenses}`);
+        }
+        lines.push(`Monthly Surplus (Income - Expenses): ${data.monthlySurplus !== null ? `₹${data.monthlySurplus}` : 'Cannot calculate (missing income or expense data)'}`);
         lines.push(`Savings Rate: ${data.savingsRate !== null ? `${data.savingsRate}%` : 'Cannot calculate'}`);
-        lines.push(`Total Savings (all-time): ${data.totalSavings !== null ? `₹${data.totalSavings}` : 'No savings records'}`);
-        lines.push(`This Month Savings: ${data.thisMonthSavings !== null ? `₹${data.thisMonthSavings}` : 'No savings records this month'}`);
-        lines.push(`Total Investments (invested amount): ${data.totalInvestments !== null ? `₹${data.totalInvestments}` : 'No investment records'}`);
-        lines.push(`Total Account Balance: ${data.accountBalance !== null ? `₹${data.accountBalance}` : 'No account records'}`);
+        lines.push(`Total Savings (all-time): ${data.totalSavings !== null ? `₹${data.totalSavings}` : '₹0'}`);
+        lines.push(`This Month Savings: ${data.thisMonthSavings !== null ? `₹${data.thisMonthSavings}` : '₹0'}`);
+        lines.push(`Total Investments (invested amount): ${data.totalInvestments !== null ? `₹${data.totalInvestments}` : '₹0'}`);
+        if (data.totalInvestmentCurrentValue !== null) {
+          lines.push(`Total Investments (current value): ₹${data.totalInvestmentCurrentValue}`);
+        }
+        lines.push(`Total Account Balance: ${data.accountBalance !== null ? `₹${data.accountBalance}` : 'No linked accounts'}`);
         lines.push(`Active Goals: ${data.activeGoalCount}`);
+        if (data.accounts?.length) {
+          lines.push('Financial Accounts:');
+          data.accounts.forEach((a: any) => {
+            lines.push(`  - ${a.name} (${a.type}${a.institutionName ? `, ${a.institutionName}` : ''}): ₹${a.balance}`);
+          });
+        }
+        if (data.investments?.length) {
+          lines.push('Existing Investments:');
+          data.investments.forEach((inv: any) => {
+            lines.push(`  - ${inv.name}${inv.symbol ? ` (${inv.symbol})` : ''} [${inv.type}]: Invested ₹${inv.investedAmount}, Current Value ₹${inv.currentValue}`);
+          });
+        }
+        if (data.investmentPlans?.length) {
+          lines.push('Investment Plans:');
+          data.investmentPlans.forEach((p: any) => {
+            lines.push(`  - ${p.name} [${p.assetType}]: Planned ₹${p.plannedAmount} (${p.contributionFreq}, ${p.status})`);
+          });
+        }
+        break;
+
+      case 'income_analysis':
+        lines.push(`\n[Income Analysis — ${data.period}]`);
+        lines.push(`Total Income: ₹${data.totalIncome}`);
+        lines.push(`Transaction Count: ${data.transactionCount}`);
+        if (data.topSource) {
+          lines.push(`Top Source: ${data.topSource.source} (₹${data.topSource.amount}, ${data.topSource.percentage}%)`);
+        }
+        if (data.sourceBreakdown?.length) {
+          lines.push('Source Breakdown:');
+          data.sourceBreakdown.forEach((s: any) => {
+            lines.push(`  - ${s.source}: ₹${s.amount} (${s.percentage}%, ${s.count} txns)`);
+          });
+        }
         break;
 
       case 'expense_analysis':
@@ -275,6 +363,13 @@ function buildDataContext(toolResults: Record<string, any>): string {
           lines.push('Category Breakdown:');
           data.categoryBreakdown.slice(0, 8).forEach((c: any) => {
             lines.push(`  - ${c.name}: ₹${c.amount} (${c.percentage}%, ${c.transactionCount} txns)`);
+          });
+        }
+        if (data.recentTransactions?.length) {
+          lines.push('Recent Transactions:');
+          data.recentTransactions.slice(0, 10).forEach((t: any) => {
+            const dateStr = new Date(t.date).toISOString().split('T')[0];
+            lines.push(`  - ${dateStr} | ${t.merchant} (${t.category}) | ₹${t.amount} | ${t.paymentMethod}`);
           });
         }
         if (data.totalSpending === 0) {

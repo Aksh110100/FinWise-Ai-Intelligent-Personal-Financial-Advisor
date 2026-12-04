@@ -106,7 +106,8 @@ export async function getGoalAnalysis(
     }
 
     const goalData = filteredGoals.map(g => {
-      const savedAmount = g.Savings.reduce((s, sv) => s + Number(sv.amount), 0);
+      const linkedSavingsSum = g.Savings.reduce((s, sv) => s + Number(sv.amount), 0);
+      const savedAmount = Math.max(Number(g.currentAmount || 0), linkedSavingsSum);
       return computeGoal(g, savedAmount, now);
     });
 

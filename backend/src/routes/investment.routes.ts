@@ -13,6 +13,8 @@ router.get('/review', investmentController.getReview);
 
 router.get('/plans', investmentController.getPlans);
 router.post('/plans', investmentController.createPlan);
+router.patch('/plans/:id', investmentController.updatePlan);
+router.delete('/plans/:id', investmentController.deletePlan);
 
 // ML AI Recommendations
 router.post('/recommendations/mutual-funds', investmentController.recommendMutualFunds);

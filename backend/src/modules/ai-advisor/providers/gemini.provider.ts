@@ -19,7 +19,7 @@ export class GeminiProvider {
     this.modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
 
     if (!apiKey) {
-      console.warn('[AI] GEMINI_API_KEY environment variable is not configured. AI advisor features will require this key.');
+      console.warn('[AI] GEMINI_API_KEY is not set. AI advisor features will return a configuration notice until an API key is added in backend/.env.');
       return;
     }
 
@@ -36,6 +36,9 @@ export class GeminiProvider {
     history: { role: string; parts: { text: string }[] }[] = [],
     enableSearch: boolean = false
   ): Promise<string> {
+    if (!this.genAI || !this.model) {
+      return "Gemini API key is not configured. Please add GEMINI_API_KEY in backend/.env to enable live AI responses.";
+    }
     // Trim history to last N messages to control context size / latency
     const trimmedHistory = history.slice(-MAX_HISTORY_MESSAGES);
 

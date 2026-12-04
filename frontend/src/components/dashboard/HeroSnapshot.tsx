@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatedNumber } from './AnimatedNumber';
 import { useIntersectionObserver } from '../../hooks/useIntersectionObserver';
+import { getTimeGreeting } from '../../utils/auth';
 
 interface HeroSnapshotProps {
   userName: string;
@@ -13,7 +14,7 @@ export const HeroSnapshot: React.FC<HeroSnapshotProps> = ({ userName, balance })
   return (
     <section id="overview" className="cinematic-section hero-section" ref={targetRef}>
       <div className={`anim-fade-up ${isIntersecting ? 'visible delay-1' : ''}`}>
-        <h2 style={greetingStyle}>GOOD MORNING, {userName.toUpperCase()}.</h2>
+        <h2 style={greetingStyle}>{getTimeGreeting()}, {(userName || 'User').toUpperCase()}.</h2>
         <h1 style={titleStyle}>
           YOUR MONEY<br/>
           IS MOVING<br/>

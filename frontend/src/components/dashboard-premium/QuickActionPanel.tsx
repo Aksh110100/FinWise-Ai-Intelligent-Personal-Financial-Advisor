@@ -13,9 +13,10 @@ interface QuickActionPanelProps {
   activeAction: ActionType;
   onClose: () => void;
   onSuccess: (data: any, actionType: ActionType) => void;
+  initialExpense?: any;
 }
 
-export const QuickActionPanel: React.FC<QuickActionPanelProps> = ({ isOpen, activeAction, onClose, onSuccess }) => {
+export const QuickActionPanel: React.FC<QuickActionPanelProps> = ({ isOpen, activeAction, onClose, onSuccess, initialExpense }) => {
   const [shouldRender, setShouldRender] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [successState, setSuccessState] = useState<{show: boolean, message: string, amount: string, sub: string}>({show: false, message: '', amount: '', sub: ''});
@@ -78,7 +79,13 @@ export const QuickActionPanel: React.FC<QuickActionPanelProps> = ({ isOpen, acti
             </div>
           ) : (
             <>
-              {activeAction === 'expense' && <ExpenseForm onCancel={onClose} onSuccess={(d, amt, cat) => handleSuccess(d, 'EXPENSE ADDED', amt, cat)} />}
+              {activeAction === 'expense' && (
+                <ExpenseForm
+                  initialData={initialExpense}
+                  onCancel={onClose}
+                  onSuccess={(d, amt, cat) => handleSuccess(d, initialExpense?.id ? 'EXPENSE UPDATED' : 'EXPENSE ADDED', amt, cat)}
+                />
+              )}
               {activeAction === 'income' && <IncomeForm onCancel={onClose} onSuccess={(d, amt, src) => handleSuccess(d, 'INCOME ADDED', amt, src)} />}
               {activeAction === 'goal' && <GoalForm onCancel={onClose} onSuccess={(d, name) => handleSuccess(d, 'GOAL CREATED', name, 'Target set')} />}
               {activeAction === 'investment' && <InvestmentForm onCancel={onClose} onSuccess={(d, amt) => handleSuccess(d, 'INVESTMENT PLANNED', amt, 'Monthly Contribution')} />}

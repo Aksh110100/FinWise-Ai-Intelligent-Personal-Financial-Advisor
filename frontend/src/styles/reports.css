@@ -781,3 +781,481 @@
     overflow-x: auto;
   }
 }
+
+
+/* Upgraded Reports Filter Bar, Breakdowns, Budget Table, Goals/Portfolio & AI Box */
+.report-controls-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.report-controls-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-timeframe-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-pill-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.report-pill-btn:hover {
+  border-color: rgba(212, 175, 55, 0.45);
+  color: var(--text-primary);
+}
+
+.report-pill-btn.active {
+  background: rgba(212, 175, 55, 0.14);
+  border-color: rgba(212, 175, 55, 0.65);
+  color: #D4AF37;
+  font-weight: 600;
+}
+
+.report-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.report-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+}
+
+.report-custom-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.report-date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+
+.report-date-field label {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+.report-date-field input[type='date'] {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-secondary);
+  font-size: 0.85rem;
+  color-scheme: dark;
+  outline: none;
+}
+
+.report-section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.report-period-chip {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #D4AF37;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.report-card-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-surplus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.report-surplus-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 112px;
+}
+
+.report-surplus-chip.surplus {
+  border-color: rgba(99, 181, 138, 0.25);
+}
+
+.report-surplus-chip.deficit {
+  border-color: rgba(224, 108, 108, 0.3);
+}
+
+.report-surplus-month {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.report-surplus-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.report-surplus-chip.surplus .report-surplus-value {
+  color: #63B58A;
+}
+
+.report-surplus-chip.deficit .report-surplus-value {
+  color: #E06C6C;
+}
+
+/* Budget Adherence Table */
+.report-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.report-budget-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+}
+
+.report-budget-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.report-budget-table td {
+  padding: 14px 12px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: middle;
+}
+
+.report-budget-table th.align-right,
+.report-budget-table td.align-right {
+  text-align: right;
+}
+
+.budget-table-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.budget-table-progress-bg {
+  height: 6px;
+  flex: 1;
+  min-width: 80px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.budget-table-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+.budget-table-pct {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  min-width: 36px;
+  text-align: right;
+}
+
+.report-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.report-status-badge.under {
+  background: rgba(99, 181, 138, 0.14);
+  color: #63B58A;
+  border: 1px solid rgba(99, 181, 138, 0.35);
+}
+
+.report-status-badge.gold {
+  background: rgba(212, 175, 55, 0.14);
+  color: #D4AF37;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.report-status-badge.over {
+  background: rgba(224, 108, 108, 0.14);
+  color: #E06C6C;
+  border: 1px solid rgba(224, 108, 108, 0.35);
+}
+
+/* Goals Snapshot & Portfolio Summary */
+.report-goals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.report-goal-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.report-goal-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.report-goal-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.report-goal-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.report-goal-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.report-portfolio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.report-portfolio-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.report-mini-kpi {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-mini-kpi-label {
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.report-mini-kpi-val {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.report-sub-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.report-alloc-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-alloc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+}
+
+.report-alloc-name {
+  min-width: 110px;
+  color: var(--text-primary);
+}
+
+.report-alloc-pct {
+  min-width: 120px;
+  text-align: right;
+  color: var(--text-secondary);
+}
+
+.report-holdings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-holding-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.report-holding-name {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.report-holding-type {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* AI Smart Insights Card */
+.report-ai-card {
+  border: 1px solid rgba(212, 175, 55, 0.32) !important;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.06), rgba(14, 16, 20, 0.92)) !important;
+}
+
+.report-ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.report-ai-insights-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-ai-insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.report-ai-bullet {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #D4AF37;
+  margin-top: 7px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .report-portfolio-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Print-Ready Luxury Report Layout */
+@media print {
+  aside,
+  header,
+  nav,
+  .sidebar,
+  .report-controls-bar,
+  .report-no-print {
+    display: none !important;
+  }
+
+  body,
+  .reports-page-wrapper {
+    background: #0B0D10 !important;
+    color: #F5F5F5 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .report-section-card,
+  .report-card,
+  .report-snapshot-container {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px solid rgba(212, 175, 55, 0.28) !important;
+  }
+}

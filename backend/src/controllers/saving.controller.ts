@@ -83,6 +83,18 @@ export class SavingController {
     }
   }
 
+  // ── POST /api/savings/sync-surplus ──────────────────────────────────────────
+  static async syncMonthlySurplus(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.id;
+      await SavingService.syncMonthlySurplusSavings(userId);
+      return sendSuccess(res, { synced: true }, 'Monthly surplus savings synchronized successfully');
+    } catch (error) {
+      console.error('syncMonthlySurplus error:', error);
+      return sendError(res, 'Internal server error', 500);
+    }
+  }
+
   // ── GET /api/savings/:id ─────────────────────────────────────────────────────
   static async getSavingById(req: Request, res: Response) {
     try {

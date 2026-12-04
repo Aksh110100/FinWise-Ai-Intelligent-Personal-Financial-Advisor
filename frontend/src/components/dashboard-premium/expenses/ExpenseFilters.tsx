@@ -16,7 +16,15 @@ interface ExpenseFiltersProps {
 
 const CATEGORIES = ['All categories', 'Housing', 'Food', 'Transport', 'Shopping', 'Subscriptions', 'Entertainment', 'Health', 'Education', 'Other'];
 const PAYMENT_METHODS = ['All', 'UPI', 'Card', 'Cash', 'Bank Transfer'];
-const DATE_RANGES = ['7D', '1M', '3M', '6M', '1Y'];
+const DATE_RANGES = [
+  { value: 'THIS_MONTH', label: 'THIS MONTH' },
+  { value: '7D', label: '7D' },
+  { value: '1M', label: '1M' },
+  { value: '3M', label: '3M' },
+  { value: '6M', label: '6M' },
+  { value: '1Y', label: '1Y' },
+  { value: 'ALL', label: 'ALL TIME' },
+];
 
 export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({ filters, onFilterChange, onClearFilters }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -43,7 +51,9 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({ filters, onFilte
 
   const hasActiveFilters = filters.category !== 'All categories' || 
                            filters.paymentMethod !== 'All' || 
-                           filters.dateRange !== '1M';
+                           filters.dateRange !== 'THIS_MONTH';
+
+  const currentRangeLabel = DATE_RANGES.find(r => r.value === filters.dateRange)?.label || filters.dateRange.toUpperCase();
 
   return (
     <>
@@ -64,16 +74,16 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({ filters, onFilte
         {/* Date Range Dropdown */}
         <div className={`expense-filter-dropdown ${openDropdown === 'date' ? 'open' : ''}`} onClick={(e) => e.stopPropagation()}>
           <div className="expense-filter-trigger" onClick={() => toggleDropdown('date')}>
-            {filters.dateRange.toUpperCase()} <ChevronDown size={14} />
+            {currentRangeLabel} <ChevronDown size={14} />
           </div>
           <div className="expense-filter-menu">
             {DATE_RANGES.map(range => (
               <div 
-                key={range} 
-                className={`expense-filter-option ${filters.dateRange === range ? 'selected' : ''}`}
-                onClick={() => handleSelect('dateRange', range)}
+                key={range.value} 
+                className={`expense-filter-option ${filters.dateRange === range.value ? 'selected' : ''}`}
+                onClick={() => handleSelect('dateRange', range.value)}
               >
-                {range}
+                {range.label}
               </div>
             ))}
           </div>
@@ -132,10 +142,10 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({ filters, onFilte
               <button onClick={() => handleSelect('paymentMethod', 'All')}><X size={12} /></button>
             </div>
           )}
-          {filters.dateRange !== 'This month' && (
+          {filters.dateRange !== 'THIS_MONTH' && (
             <div className="filter-pill">
-              {filters.dateRange} 
-              <button onClick={() => handleSelect('dateRange', 'This month')}><X size={12} /></button>
+              {currentRangeLabel} 
+              <button onClick={() => handleSelect('dateRange', 'THIS_MONTH')}><X size={12} /></button>
             </div>
           )}
           

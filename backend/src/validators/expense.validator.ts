@@ -8,7 +8,7 @@ export const createExpenseSchema = z.object({
   merchant: z.string().optional(),
   description: z.string().optional(),
   date: z.string().or(z.date()).transform((val) => new Date(val)),
-  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
+  paymentMethod: z.preprocess((val) => (!val || val === '' ? undefined : val), z.nativeEnum(PaymentMethod).optional()),
   notes: z.string().optional(),
 });
 

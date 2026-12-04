@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma';
 import { Prisma, PaymentMethod } from '@prisma/client';
+import { SavingService } from './saving.service';
 
 export class ExpenseService {
   static async getOrCreateCategory(userId: string, categoryName: string) {
@@ -34,7 +35,7 @@ export class ExpenseService {
       categoryId = category.id;
     }
 
-    return await prisma.expense.create({
+    const expense = await prisma.expense.create({
       data: {
         userId,
         amount: data.amount,
@@ -51,6 +52,10 @@ export class ExpenseService {
         Category: true
       }
     });
+
+    await SavingService.syncMonthlySurplusSavings(userId).catch(console.error);
+
+    return expense;
   }
 
   static async getExpenses(userId: string, query: any) {
@@ -121,7 +126,7 @@ export class ExpenseService {
     const existing = await prisma.expense.findFirst({ where: { id, userId } });
     if (!existing) return null;
 
-    return await prisma.expense.update({
+    const updated = await prisma.expense.update({
       where: { id },
       data: {
         amount: data.amount,
@@ -138,6 +143,11 @@ export class ExpenseService {
       if (e.code === 'P2025') return null;
       throw e;
     });
+
+    if (updated) {
+      await SavingService.syncMonthlySurplusSavings(userId).catch(console.error);
+    }
+    return updated;
   }
 
   static async deleteExpense(userId: string, id: string) {
@@ -147,6 +157,7 @@ export class ExpenseService {
     await prisma.expense.delete({
       where: { id }
     });
+    await SavingService.syncMonthlySurplusSavings(userId).catch(console.error);
     return true;
   }
 
@@ -226,38 +237,85 @@ export class ExpenseService {
     };
   }
 
-  static async getSpendingOverview(userId: string, range: string, categoryName?: string, paymentMethod?: string) {
+  private static getAnalyticsRange(range: string) {
     const now = new Date();
-    let startDate = new Date();
+    const endDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+    let startDate: Date | null = new Date(now);
+    let historicalStartDate = new Date(now);
+    let comparisonLabel = 'three-month average';
 
     switch (range.toUpperCase()) {
+      case 'THIS_MONTH':
+        startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+        historicalStartDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1, 0, 0, 0, 0));
+        comparisonLabel = 'three-month average';
+        break;
       case '7D':
         startDate.setDate(now.getDate() - 7);
+        startDate.setUTCHours(0, 0, 0, 0);
+        historicalStartDate = new Date(startDate);
+        historicalStartDate.setDate(historicalStartDate.getDate() - 21);
+        comparisonLabel = 'three-week average';
         break;
       case '1M':
         startDate.setMonth(now.getMonth() - 1);
+        startDate.setUTCHours(0, 0, 0, 0);
+        historicalStartDate = new Date(startDate);
+        historicalStartDate.setMonth(historicalStartDate.getMonth() - 3);
+        comparisonLabel = 'three-month average';
         break;
       case '3M':
         startDate.setMonth(now.getMonth() - 3);
+        startDate.setUTCHours(0, 0, 0, 0);
+        historicalStartDate = new Date(startDate);
+        historicalStartDate.setMonth(historicalStartDate.getMonth() - 9);
+        comparisonLabel = 'three-period average';
         break;
       case '6M':
         startDate.setMonth(now.getMonth() - 6);
+        startDate.setUTCHours(0, 0, 0, 0);
+        historicalStartDate = new Date(startDate);
+        historicalStartDate.setMonth(historicalStartDate.getMonth() - 18);
+        comparisonLabel = 'three-period average';
         break;
       case '1Y':
         startDate.setFullYear(now.getFullYear() - 1);
+        startDate.setUTCHours(0, 0, 0, 0);
+        historicalStartDate = new Date(startDate);
+        historicalStartDate.setFullYear(historicalStartDate.getFullYear() - 3);
+        comparisonLabel = 'three-year average';
+        break;
+      case 'ALL':
+        startDate = null;
+        historicalStartDate = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), 1));
+        comparisonLabel = 'historical average';
         break;
       default:
-        startDate.setMonth(now.getMonth() - 1); // Default to 1M
+        startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+        historicalStartDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1, 0, 0, 0, 0));
         break;
     }
 
+    return { startDate, endDate, historicalStartDate, comparisonLabel };
+  }
+
+  static async getSpendingOverview(userId: string, range: string, categoryName?: string, paymentMethod?: string) {
+    const { startDate: rangeStart, endDate: rangeEnd } = this.getAnalyticsRange(range);
+
     const whereClause: any = {
       userId,
-      date: {
-        gte: startDate,
-        lte: now
-      }
     };
+
+    if (rangeStart) {
+      whereClause.date = {
+        gte: rangeStart,
+        lte: rangeEnd
+      };
+    } else {
+      whereClause.date = {
+        lte: rangeEnd
+      };
+    }
     
     if (paymentMethod) {
       whereClause.paymentMethod = paymentMethod;
@@ -308,8 +366,13 @@ export class ExpenseService {
     });
 
     // Fill zero days for continuous ranges
-    let currentDate = new Date(startDate);
-    const endDate = new Date(now);
+    const effectiveStart = rangeStart
+      ? new Date(rangeStart)
+      : (expenses.length > 0 ? new Date(expenses[0].date) : new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)));
+    let currentDate = new Date(effectiveStart);
+    const endDate = expenses.length > 0 && new Date(expenses[expenses.length - 1].date) > rangeEnd
+      ? new Date(expenses[expenses.length - 1].date)
+      : new Date(rangeEnd);
     const filledData = [];
 
     while (currentDate <= endDate) {
@@ -330,49 +393,15 @@ export class ExpenseService {
   }
 
   static async getCategoryComparison(userId: string, range: string) {
-    const now = new Date();
-    let currentStartDate = new Date();
-    let historicalStartDate = new Date();
-    let comparisonLabel = "three-month average"; // Default
-
-    switch (range.toUpperCase()) {
-      case '7D':
-        currentStartDate.setDate(now.getDate() - 7);
-        historicalStartDate.setDate(currentStartDate.getDate() - 21);
-        comparisonLabel = "three-week average";
-        break;
-      case '1M':
-        currentStartDate.setMonth(now.getMonth() - 1);
-        historicalStartDate.setMonth(currentStartDate.getMonth() - 3);
-        comparisonLabel = "three-month average";
-        break;
-      case '3M':
-        currentStartDate.setMonth(now.getMonth() - 3);
-        historicalStartDate.setMonth(currentStartDate.getMonth() - 9);
-        comparisonLabel = "three-period average";
-        break;
-      case '6M':
-        currentStartDate.setMonth(now.getMonth() - 6);
-        historicalStartDate.setMonth(currentStartDate.getMonth() - 18);
-        comparisonLabel = "three-period average";
-        break;
-      case '1Y':
-        currentStartDate.setFullYear(now.getFullYear() - 1);
-        historicalStartDate.setFullYear(currentStartDate.getFullYear() - 3);
-        comparisonLabel = "three-year average";
-        break;
-      default:
-        currentStartDate.setMonth(now.getMonth() - 1); // Default 1M
-        historicalStartDate.setMonth(currentStartDate.getMonth() - 3);
-        break;
-    }
+    const { startDate: rangeStart, endDate, historicalStartDate, comparisonLabel } = this.getAnalyticsRange(range);
+    const currentStartDate = rangeStart ?? historicalStartDate;
 
     const currentExpenses = await prisma.expense.findMany({
       where: {
         userId,
         date: {
           gte: currentStartDate,
-          lte: now
+          lte: endDate
         }
       },
       include: { Category: true }

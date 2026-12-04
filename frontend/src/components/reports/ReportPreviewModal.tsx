@@ -9,7 +9,7 @@ interface Props {
 }
 
 export const ReportPreviewModal: React.FC<Props> = ({ isOpen, onClose }) => {
-  const { snapshot, period, loading } = useReportContext();
+  const { snapshot, period, loading, downloadPDF, downloading } = useReportContext();
   
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -22,7 +22,7 @@ export const ReportPreviewModal: React.FC<Props> = ({ isOpen, onClose }) => {
   if (typeof document === 'undefined') return null;
 
   const handleDownload = () => {
-    window.open(`/api/reports/overview/pdf?period=${period}`, '_blank');
+    void downloadPDF();
   };
 
   const getDocValue = (key: 'netIncome' | 'totalExpenses' | 'savings') => {
@@ -81,6 +81,12 @@ export const ReportPreviewModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <span className="doc-label">Savings</span>
                 <span className="doc-value">{getDocValue('savings')}</span>
               </div>
+              <div className="doc-row">
+                <span className="doc-label">Investments Portfolio</span>
+                <span className="doc-value">
+                  {loading || !snapshot ? '...' : `₹${Math.round(snapshot?.investmentsSummary?.currentValue || 0).toLocaleString('en-IN')}`}
+                </span>
+              </div>
             </div>
             
             <div style={{ background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
@@ -102,8 +108,8 @@ export const ReportPreviewModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
         <div style={{ padding: '24px 32px', borderTop: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'flex-end', gap: '16px', background: 'rgba(10, 10, 10, 0.9)' }}>
           <button className="btn-secondary" onClick={onClose}>CLOSE</button>
-          <button className="btn-primary" onClick={handleDownload} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Download size={16} /> DOWNLOAD PDF
+          <button className="btn-primary" onClick={handleDownload} disabled={downloading} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Download size={16} /> {downloading ? 'DOWNLOADING...' : 'DOWNLOAD PDF'}
           </button>
         </div>
 

@@ -115,6 +115,26 @@ export class InvestmentController {
     }
   };
 
+  public updatePlan = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = (req as any).user.id;
+      const plan = await investmentService.updatePlan(userId, req.params.id, req.body);
+      sendSuccess(res, { data: plan }, 'Updated successfully');
+    } catch (error: any) {
+      sendError(res, error.message, error.message === 'Investment plan not found' ? 404 : 400);
+    }
+  };
+
+  public deletePlan = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = (req as any).user.id;
+      await investmentService.deletePlan(userId, req.params.id);
+      sendSuccess(res, null, 'Deleted successfully');
+    } catch (error: any) {
+      sendError(res, error.message, error.message === 'Investment plan not found' ? 404 : 400);
+    }
+  };
+
   public getReview = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = (req as any).user.id;

@@ -7,10 +7,11 @@ import { Transaction } from '../../../data/mockTransactions';
 interface TransactionDetailPanelProps {
   transaction: Transaction | null;
   onClose: () => void;
+  onEdit?: (tx: Transaction) => void;
   onDelete?: (id: string) => void;
 }
 
-export const TransactionDetailPanel: React.FC<TransactionDetailPanelProps> = ({ transaction, onClose, onDelete }) => {
+export const TransactionDetailPanel: React.FC<TransactionDetailPanelProps> = ({ transaction, onClose, onEdit, onDelete }) => {
   const { shouldRender, isClosing } = useDelayedUnmount(!!transaction, 350);
   const [localTx, setLocalTx] = React.useState<Transaction | null>(transaction);
 
@@ -77,18 +78,28 @@ export const TransactionDetailPanel: React.FC<TransactionDetailPanelProps> = ({ 
             </div>
           )}
 
-          {onDelete && (
-            <button 
-              className="qa-btn-danger" 
-              onClick={() => {
-                if (window.confirm('Are you sure you want to delete this expense?')) {
-                  onDelete(localTx.id);
-                }
-              }}
-            >
-              DELETE EXPENSE
-            </button>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {onEdit && (
+              <button
+                className="qa-btn-primary"
+                onClick={() => onEdit(localTx)}
+              >
+                EDIT EXPENSE
+              </button>
+            )}
+            {onDelete && (
+              <button
+                className="qa-btn-danger"
+                onClick={() => {
+                  if (window.confirm('Are you sure you want to delete this expense?')) {
+                    onDelete(localTx.id);
+                  }
+                }}
+              >
+                DELETE EXPENSE
+              </button>
+            )}
+          </div>
           
         </div>
       </div>

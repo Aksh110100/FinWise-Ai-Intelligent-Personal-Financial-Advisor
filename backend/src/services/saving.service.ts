@@ -2,22 +2,152 @@ import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
 import { CreateSavingInput, UpdateSavingInput, SavingsQuery } from '../validators/savings.validators';
 
-// Helper: parse a YYYY-MM-DD string as midnight UTC to avoid timezone drift
+// Helper: parse a YYYY-MM-DD or YYYY-MM string as midnight UTC to avoid timezone drift
 function parseDateOnly(dateStr: string): Date {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+    return new Date(Date.UTC(parts[0], parts[1] - 1, 1, 0, 0, 0, 0));
+  }
+  if (parts.length >= 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+    return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0));
+  }
+  const parsed = new Date(dateStr);
+  return isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
 // Helper: serialize Decimal fields to numbers safely
 function serializeSaving(s: any) {
+  const isAutoSurplus = Boolean(
+    (s.note && s.note.includes('[AUTO_MONTHLY_SURPLUS:')) ||
+    (s.source === 'REDUCED_EXPENSES' && s.name && s.name.startsWith('Monthly Surplus -'))
+  );
   return {
     ...s,
     amount:       Number(s.amount),
     targetAmount: s.targetAmount != null ? Number(s.targetAmount) : null,
+    note:         s.note ? s.note.replace(/\s*\[AUTO_MONTHLY_SURPLUS:[^\]]+\]/g, '').trim() : null,
+    isAutoSurplus,
   };
 }
 
+const syncLocks = new Set<string>();
+
 export class SavingService {
+  // ── AUTO-SYNC MONTHLY SURPLUS ─────────────────────────────────────────────
+  // Automatically calculates unspent income (income - expenses) for each month
+  // and saves it as a saving record so it is visible in the Savings module.
+  static async syncMonthlySurplusSavings(userId: string) {
+    if (syncLocks.has(userId)) return;
+    syncLocks.add(userId);
+
+    try {
+      const [incomes, expenses] = await Promise.all([
+        prisma.income.findMany({
+          where: { userId },
+          select: { amount: true, date: true },
+        }),
+        prisma.expense.findMany({
+          where: { userId },
+          select: { amount: true, date: true },
+        }),
+      ]);
+
+      const monthMap = new Map<string, { income: number; expense: number; year: number; month: number }>();
+
+      for (const inc of incomes) {
+        const d = new Date(inc.date);
+        const y = d.getUTCFullYear();
+        const m = d.getUTCMonth() + 1;
+        const key = `${y}-${m}`;
+        const entry = monthMap.get(key) || { income: 0, expense: 0, year: y, month: m };
+        entry.income += Number(inc.amount);
+        monthMap.set(key, entry);
+      }
+
+      for (const exp of expenses) {
+        const d = new Date(exp.date);
+        const y = d.getUTCFullYear();
+        const m = d.getUTCMonth() + 1;
+        const key = `${y}-${m}`;
+        const entry = monthMap.get(key) || { income: 0, expense: 0, year: y, month: m };
+        entry.expense += Number(exp.amount);
+        monthMap.set(key, entry);
+      }
+
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+
+      for (const [key, { income, expense, year, month }] of monthMap.entries()) {
+        const surplus = income - expense;
+        const monthName = monthNames[month - 1];
+        const surplusRecordName = `Monthly Surplus - ${monthName} ${year}`;
+        const noteIdentifier = `[AUTO_MONTHLY_SURPLUS:${key}]`;
+        const noteText = `Auto-saved remaining unspent income for ${monthName} ${year} (Income: ₹${income.toLocaleString('en-IN')}, Expenses: ₹${expense.toLocaleString('en-IN')}) ${noteIdentifier}`;
+
+        // Last day of month in UTC
+        const monthEndDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+
+        const existingList = await prisma.saving.findMany({
+          where: {
+            userId,
+            OR: [
+              { note: { contains: noteIdentifier } },
+              { name: surplusRecordName, source: 'REDUCED_EXPENSES' },
+            ],
+          },
+          orderBy: { createdAt: 'asc' },
+        });
+
+        if (surplus > 0) {
+          if (existingList.length > 0) {
+            const primary = existingList[0];
+            // Prune any extraneous duplicates
+            if (existingList.length > 1) {
+              const duplicateIds = existingList.slice(1).map(r => r.id);
+              await prisma.saving.deleteMany({
+                where: { id: { in: duplicateIds } },
+              });
+            }
+
+            if (Number(primary.amount) !== surplus || primary.note !== noteText) {
+              await prisma.saving.update({
+                where: { id: primary.id },
+                data: {
+                  amount: new Prisma.Decimal(surplus),
+                  date: monthEndDate,
+                  note: noteText,
+                },
+              });
+            }
+          } else {
+            await prisma.saving.create({
+              data: {
+                userId,
+                name: surplusRecordName,
+                type: 'PERSONAL',
+                source: 'REDUCED_EXPENSES',
+                amount: new Prisma.Decimal(surplus),
+                date: monthEndDate,
+                currency: 'INR',
+                note: noteText,
+              },
+            });
+          }
+        } else if (existingList.length > 0) {
+          await prisma.saving.deleteMany({
+            where: { id: { in: existingList.map(r => r.id) } },
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error synchronizing monthly surplus savings:', err);
+    } finally {
+      syncLocks.delete(userId);
+    }
+  }
+
   // ── CREATE ───────────────────────────────────────────────────────────────────
   static async createSaving(userId: string, input: CreateSavingInput) {
     const data: Prisma.SavingCreateInput = {
@@ -49,6 +179,7 @@ export class SavingService {
 
   // ── LIST ─────────────────────────────────────────────────────────────────────
   static async getSavings(userId: string, query: SavingsQuery) {
+    await SavingService.syncMonthlySurplusSavings(userId);
     const { page, limit, search, from, to, month, year, type, sortBy, sortOrder } = query;
     const skip = (page - 1) * limit;
 
@@ -153,6 +284,8 @@ export class SavingService {
 
   // ── SUMMARY ──────────────────────────────────────────────────────────────────
   static async getSummary(userId: string, month?: number, year?: number) {
+    await SavingService.syncMonthlySurplusSavings(userId);
+
     const now = new Date();
     const m   = month ?? now.getMonth() + 1;
     const y   = year  ?? now.getFullYear();
@@ -164,7 +297,7 @@ export class SavingService {
     const prevMonthEnd   = new Date(Date.UTC(y, m - 1, 1));
 
     // Aggregate this month
-    const [thisMonthAgg, prevMonthAgg, totalAllTimeAgg, countAll] = await Promise.all([
+    const [thisMonthAgg, prevMonthAgg, totalAllTimeAgg, countAll, monthIncomeAgg] = await Promise.all([
       prisma.saving.aggregate({
         where:  { userId, date: { gte: monthStart, lt: monthEnd } },
         _sum:   { amount: true },
@@ -179,12 +312,17 @@ export class SavingService {
         _sum:  { amount: true },
       }),
       prisma.saving.count({ where: { userId } }),
+      prisma.income.aggregate({
+        where: { userId, date: { gte: monthStart, lt: monthEnd } },
+        _sum: { amount: true },
+      }),
     ]);
 
     const thisMonth     = Number(thisMonthAgg._sum.amount  ?? 0);
     const prevMonth     = Number(prevMonthAgg._sum.amount  ?? 0);
     const totalAllTime  = Number(totalAllTimeAgg._sum.amount ?? 0);
     const thisMonthCount = thisMonthAgg._count.id;
+    const monthIncome   = Number(monthIncomeAgg._sum.amount ?? 0);
 
     // Monthly change percentage
     let monthlyChangePct = 0;
@@ -202,6 +340,14 @@ export class SavingService {
       ? parseFloat((Number(sixMonthAgg._sum.amount ?? 0) / 6).toFixed(2))
       : 0;
 
+    const savingsRate = monthIncome > 0
+      ? parseFloat(((thisMonth / monthIncome) * 100).toFixed(1))
+      : null;
+
+    const savingsHealth = savingsRate !== null
+      ? (savingsRate >= 20 ? 'EXCELLENT' : savingsRate >= 10 ? 'GOOD' : 'FAIR')
+      : null;
+
     return {
       month:            m,
       year:             y,
@@ -213,8 +359,8 @@ export class SavingService {
       totalSaved:       totalAllTime,
       avgMonthly,
       projectedYear:    avgMonthly * 12,
-      savingsRate:      null, // Income not fully integrated yet
-      savingsHealth:    null, // Requires targets and consistent tracking
+      savingsRate,
+      savingsHealth,
       totalCount:       countAll,
     };
   }
@@ -222,6 +368,7 @@ export class SavingService {
   // ── GROWTH CHART ─────────────────────────────────────────────────────────────
   // Returns cumulative savings data for charting, keyed by period.
   static async getGrowthData(userId: string, range: string) {
+    await SavingService.syncMonthlySurplusSavings(userId);
     const now = new Date();
     const currentYear = now.getUTCFullYear();
     const currentMonth = now.getUTCMonth();
@@ -326,6 +473,7 @@ export class SavingService {
 
   // ── BY-TYPE BREAKDOWN ─────────────────────────────────────────────────────────
   static async getBreakdown(userId: string, month?: number, year?: number) {
+    await SavingService.syncMonthlySurplusSavings(userId);
     const now = new Date();
     const m   = month ?? now.getMonth() + 1;
     const y   = year  ?? now.getFullYear();

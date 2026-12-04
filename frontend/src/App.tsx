@@ -11,6 +11,7 @@ import Savings from './pages/dashboard/Savings';
 import Investments from './pages/dashboard/Investments';
 import Goals from './pages/dashboard/Goals';
 import Reports from './pages/dashboard/Reports';
+import AccountsAndIncome from './pages/dashboard/AccountsAndIncome';
 import { AIAdvisorPage } from './pages/dashboard/AIAdvisorPage';
 import { ProfileSettingsPage } from './pages/dashboard/ProfileSettingsPage';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -34,6 +35,7 @@ const App: React.FC = () => {
         >
           <Route path="/dashboard" element={<Overview />} />
           <Route path="/expenses" element={<Expenses />} />
+          <Route path="/accounts" element={<AccountsAndIncome />} />
           <Route path="/budget" element={<Budget />} />
           <Route path="/savings" element={<Savings />} />
           <Route path="/investments" element={<Investments />} />

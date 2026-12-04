@@ -7,11 +7,10 @@ interface Props {
 }
 
 export const ReportPreviewArea: React.FC<Props> = ({ onOpenPreview }) => {
-  const { snapshot, period, loading } = useReportContext();
+  const { snapshot, period, loading, downloadPDF, downloading } = useReportContext();
 
   const handleDownload = () => {
-    // Basic download stub pointing to actual backend if implemented
-    window.open(`/api/reports/overview/pdf?period=${period}`, '_blank');
+    void downloadPDF();
   };
 
   const getDocValue = (key: 'netIncome' | 'totalExpenses' | 'savings') => {
@@ -58,6 +57,12 @@ export const ReportPreviewArea: React.FC<Props> = ({ onOpenPreview }) => {
               <span className="doc-label">Savings</span>
               <span className="doc-value">{getDocValue('savings')}</span>
             </div>
+            <div className="doc-row">
+              <span className="doc-label">Investments Portfolio</span>
+              <span className="doc-value">
+                {loading || !snapshot ? '...' : `₹${Math.round(snapshot?.investmentsSummary?.currentValue || 0).toLocaleString('en-IN')}`}
+              </span>
+            </div>
             <div className="doc-row" style={{ marginTop: '24px', borderTop: '1px dashed rgba(255,255,255,0.1)', paddingTop: '16px' }}>
               <span className="doc-label" style={{ color: 'var(--text-primary)' }}>Savings Rate</span>
               <span className="doc-value" style={{ color: 'var(--accent-gold)', fontWeight: 600 }}>{getSavingsRate()}</span>
@@ -70,8 +75,8 @@ export const ReportPreviewArea: React.FC<Props> = ({ onOpenPreview }) => {
             <button className="btn-primary" onClick={onOpenPreview} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Maximize2 size={16} /> OPEN PREVIEW
             </button>
-            <button className="btn-secondary" onClick={handleDownload} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Download size={16} /> DOWNLOAD REPORT
+            <button className="btn-secondary" onClick={handleDownload} disabled={downloading} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Download size={16} /> {downloading ? 'DOWNLOADING...' : 'DOWNLOAD REPORT'}
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { getFinancialSummary }   from './financial-summary.tool';
 import { getExpenseAnalysis }    from './expense-analysis.tool';
+import { getIncomeAnalysis }     from './income-analysis.tool';
 import { getSavingsAnalysis }    from './savings-analysis.tool';
 import { getGoalAnalysis }       from './goal-analysis.tool';
 import { getBudgetAnalysis }     from './budget-analysis.tool';
@@ -12,6 +13,7 @@ import { GeminiProvider } from '../providers/gemini.provider';
 export {
   getFinancialSummary,
   getExpenseAnalysis,
+  getIncomeAnalysis,
   getSavingsAnalysis,
   getGoalAnalysis,
   getBudgetAnalysis,
@@ -25,6 +27,7 @@ export type ToolIntent =
   | 'GENERAL_FINANCE'
   | 'FINANCIAL_SUMMARY'
   | 'EXPENSE_ANALYSIS'
+  | 'INCOME_ANALYSIS'
   | 'SAVINGS_ANALYSIS'
   | 'GOAL_ANALYSIS'
   | 'BUDGET_ANALYSIS'
@@ -51,11 +54,12 @@ export interface IntentObject {
 }
 
 const EXPENSE_KEYWORDS  = ['spend', 'spent', 'spending', 'expense', 'expenses', 'outgoing', 'outgoings', 'money going', 'money spent', 'where am i spending', 'biggest spending', 'highest spending', 'spending categories', 'paid', 'bought', 'purchase', 'cost me', 'charged', 'transaction', 'food budget'];
+const INCOME_KEYWORDS   = ['income', 'earning', 'earnings', 'salary', 'earned', 'paycheck', 'revenue', 'inflow', 'wage', 'wages', 'money coming in', 'how much did i earn', 'my income'];
 const SAVINGS_KEYWORDS  = ['save', 'saving', 'savings', 'putting aside', 'set aside', 'saved', 'money saved', 'savings rate', 'how much i save', 'how much am i saving'];
 const GOAL_KEYWORDS     = ['goal', 'target', 'progress', 'on track', 'how far', 'remaining', 'need for my', 'car goal', 'travel goal', 'education goal', 'saving for'];
 const BUDGET_KEYWORDS   = ['budget', 'budgeted', ' limit ', 'spending limit', 'over budget', 'under budget', 'budget remaining', 'budget left', 'within budget', 'budget status'];
 const SIP_KEYWORDS      = ['sip', 'systematic investment', 'monthly investment', 'monthly investing', 'invest every month', 'invest per month', 'invest monthly', 'if i invest', 'invest ₹', 'invest rs'];
-const SUMMARY_KEYWORDS  = ['financial position', 'financial health', 'financial overview', 'financial summary', 'how am i doing financially', 'overall finances', 'cash flow', 'net worth', 'afford', 'can i invest', 'financial data', 'financial records', 'my data', 'my records'];
+const SUMMARY_KEYWORDS  = ['financial position', 'financial health', 'financial overview', 'financial summary', 'how am i doing financially', 'overall finances', 'cash flow', 'net worth', 'afford', 'can i invest', 'financial data', 'financial records', 'my data', 'my records', 'see my data', 'read my data', 'my numbers', 'dashboard'];
 const IPO_KEYWORDS = ['ipo', 'initial public offering', 'open ipos', 'upcoming ipos'];
 
 export function extractGoalName(message: string): string | undefined {
@@ -80,6 +84,9 @@ export function extractCategoryName(message: string): string | undefined {
       lower.includes('lowest expense') ||
       lower.includes('smallest expense') ||
       lower.includes('lowest spending') ||
+      lower.includes('income and') ||
+      lower.includes('and income') ||
+      lower.includes('expenses and') ||
       lower.includes('least on')) {
     return undefined;
   }
@@ -87,15 +94,23 @@ export function extractCategoryName(message: string): string | undefined {
     /(?:spend|spent|spending|budget)\s+on\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i,
     /([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:expenses?|spending|budget)/i,
   ];
-  const stopwords = ['am i', 'where am i', 'how much', 'my', 'the', 'total', 'biggest', 'highest', 'most', 'all', 'what', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const stopwords = [
+    'am i', 'where am i', 'how much', 'my', 'the', 'total', 'biggest', 'highest', 
+    'most', 'all', 'what', 'check', 'show', 'list', 'income', 'and', 'income and',
+    'and income', 'our', 'see', 'view', 'read', 'are', 'is', 'me', 'have',
+    'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 
+    'september', 'october', 'november', 'december'
+  ];
   for (const p of patterns) {
     const m = lower.match(p);
     if (m?.[1] && m[1].length > 2) {
       let cat = m[1].trim();
-      // Remove stopwords if they are part of the match (e.g. "me september" might have "me" but "me" is not in stopwords. Wait, just filter if any stopword matches fully).
+      if (cat.includes('income') || cat.includes('expense') || cat.includes('budget')) {
+        return undefined;
+      }
       const words = cat.split(/\s+/);
       cat = words.filter(w => !stopwords.includes(w)).join(' ');
-      if (cat.length > 2) return cat;
+      if (cat.length > 2 && !stopwords.includes(cat)) return cat;
     }
   }
   return undefined;
@@ -141,7 +156,7 @@ const systemPromptForClassifier = `You are an intent classifier for a personal f
 Analyze the user message and extract the intent and entities.
 Return ONLY valid JSON matching this schema:
 {
-  "intent": "GENERAL_FINANCE" | "FINANCIAL_SUMMARY" | "EXPENSE_ANALYSIS" | "SAVINGS_ANALYSIS" | "GOAL_ANALYSIS" | "BUDGET_ANALYSIS" | "SIP_CALCULATOR" | "MUTUAL_FUND" | "IPO",
+  "intent": "GENERAL_FINANCE" | "FINANCIAL_SUMMARY" | "EXPENSE_ANALYSIS" | "INCOME_ANALYSIS" | "SAVINGS_ANALYSIS" | "GOAL_ANALYSIS" | "BUDGET_ANALYSIS" | "SIP_CALCULATOR" | "MUTUAL_FUND" | "IPO",
   "confidence": number between 0.0 and 1.0,
   "entities": {
     "period": "string | null",
@@ -162,10 +177,11 @@ Rules:
 1. Do not answer the user, just output JSON.
 2. If uncertain, return GENERAL_FINANCE with low confidence.
 3. Use EXPENSE_ANALYSIS for "Where is my money going?" or "How much did I spend this month?".
-4. Do NOT extract words like "lowest", "highest", "biggest", "smallest", "least", "most" as categories. If the user asks for "lowest expense", set category to null.
-5. Use MUTUAL_FUND for any questions about external mutual funds (e.g. NAV, history, searching funds, categories like Large Cap). Extract the fund name and set queryType to nav, history, details, search, or categories appropriately.
-6. Use IPO for questions about Initial Public Offerings (e.g., "What IPOs are open?", "Tell me about ABC IPO"). Set ipoName if a specific one is mentioned.
-7. Use FINANCIAL_SUMMARY for questions like "Do you have my financial data", "What is my financial status", or asking for a general overview of all accounts/finances/records.
+4. Use INCOME_ANALYSIS for questions about earnings, salary, income.
+5. Do NOT extract words like "lowest", "highest", "biggest", "smallest", "least", "most", "income and" as categories. If the user asks for "lowest expense", set category to null.
+6. Use MUTUAL_FUND for any questions about external mutual funds (e.g. NAV, history, searching funds, categories like Large Cap). Extract the fund name and set queryType to nav, history, details, search, or categories appropriately.
+7. Use IPO for questions about Initial Public Offerings (e.g., "What IPOs are open?", "Tell me about ABC IPO"). Set ipoName if a specific one is mentioned.
+8. Use FINANCIAL_SUMMARY for questions like "Do you have my financial data", "What is my financial status", or asking for a general overview of all accounts/finances/records.
 `;
 
 export async function detectIntent(message: string): Promise<IntentObject> {
@@ -173,14 +189,13 @@ export async function detectIntent(message: string): Promise<IntentObject> {
   const normalized = message.toLowerCase().replace(/[^\w\s₹]/g, ' ').replace(/\s+/g, ' ').trim();
   
   const hasExpense  = EXPENSE_KEYWORDS.some(k  => normalized.includes(k));
+  const hasIncome   = INCOME_KEYWORDS.some(k   => normalized.includes(k));
   const hasSavings  = SAVINGS_KEYWORDS.some(k  => normalized.includes(k));
   const hasGoal     = GOAL_KEYWORDS.some(k     => normalized.includes(k));
   const hasBudget   = BUDGET_KEYWORDS.some(k   => normalized.includes(k));
   const hasSIP      = SIP_KEYWORDS.some(k      => normalized.includes(k));
   const hasSummary  = SUMMARY_KEYWORDS.some(k  => normalized.includes(k));
   const hasIPO      = IPO_KEYWORDS.some((k: string) => normalized.includes(k));
-
-  const matchCount = [hasExpense, hasSavings, hasGoal, hasBudget, hasSIP, hasSummary, hasIPO].filter(Boolean).length;
 
   const getLocalEntities = () => {
     let ipoName: string | null = null;
@@ -210,11 +225,19 @@ export async function detectIntent(message: string): Promise<IntentObject> {
     };
   };
 
-  const createFallback = (intent: ToolIntent): IntentObject => ({
+  const createFallback = (intent: ToolIntent, secondaryIntents: ToolIntent[] = []): IntentObject => ({
     intent,
     confidence: 1.0,
-    entities: getLocalEntities()
+    entities: getLocalEntities(),
+    secondaryIntents
   });
+
+  // If user asks about both income and expense, or general financial data/overview
+  if ((hasIncome && hasExpense) || hasSummary || (normalized.includes('data') && (normalized.includes('my') || normalized.includes('read') || normalized.includes('see')))) {
+    return createFallback('FINANCIAL_SUMMARY', ['EXPENSE_ANALYSIS', 'INCOME_ANALYSIS']);
+  }
+
+  const matchCount = [hasExpense, hasIncome, hasSavings, hasGoal, hasBudget, hasSIP, hasIPO].filter(Boolean).length;
 
   if (matchCount === 1) {
     console.log(`[AI ROUTER] Fast Local Routing successful. (Time: ${Date.now() - t0}ms)`);
@@ -222,9 +245,9 @@ export async function detectIntent(message: string): Promise<IntentObject> {
     if (hasBudget)  return createFallback('BUDGET_ANALYSIS');
     if (hasGoal)    return createFallback('GOAL_ANALYSIS');
     if (hasExpense) return createFallback('EXPENSE_ANALYSIS');
+    if (hasIncome)  return createFallback('INCOME_ANALYSIS');
     if (hasSavings) return createFallback('SAVINGS_ANALYSIS');
     if (hasSIP)     return createFallback('SIP_CALCULATOR');
-    if (hasSummary) return createFallback('FINANCIAL_SUMMARY');
   }
 
   // If Ambiguous, try Gemini
@@ -232,7 +255,10 @@ export async function detectIntent(message: string): Promise<IntentObject> {
     const geminiT0 = Date.now();
     console.log(`[AI ROUTER] Ambiguous query. Falling back to Gemini Classifier...`);
     const gemini = new GeminiProvider();
-    const result = await gemini.generateContent(message, [{ role: "user", parts: [{ text: systemPromptForClassifier }] }]);
+    const result = await gemini.generateContent(
+      `Classify this message: "${message}"\n${systemPromptForClassifier}`,
+      []
+    );
     let jsonStr = result;
     const match = result.match(/\{.*\}/s);
     if (match) {
@@ -243,10 +269,10 @@ export async function detectIntent(message: string): Promise<IntentObject> {
     if (parsed.intent && parsed.confidence >= 0.75) {
       return parsed;
     }
-    return createFallback('GENERAL_FINANCE');
+    return createFallback('FINANCIAL_SUMMARY', ['EXPENSE_ANALYSIS', 'INCOME_ANALYSIS']);
   } catch (err) {
     console.error("[AI] Gemini intent classification failed, using deterministic routing.", err);
-    return createFallback('GENERAL_FINANCE');
+    return createFallback('FINANCIAL_SUMMARY', ['EXPENSE_ANALYSIS', 'INCOME_ANALYSIS']);
   }
 }
 
@@ -287,6 +313,9 @@ export async function executeTools(
           categoryName: intentObj.entities.category || undefined 
         });
         break;
+      case 'INCOME_ANALYSIS':
+        results.income_analysis = await getIncomeAnalysis(userId);
+        break;
       case 'SAVINGS_ANALYSIS':
         results.savings_analysis = await getSavingsAnalysis(userId);
         break;
@@ -323,7 +352,7 @@ export async function executeTools(
   // Execute independent tools in parallel
   await Promise.all(promises);
 
-  // Execute SIP Calculator after independent tools (in case it needs Goal Data)
+  // Execute SIP Calculator only when explicit numeric SIP inputs exist (or a specific goal SIP is requested)
   if (hasSip) {
     if (intentObj.entities.monthlyInvestment && intentObj.entities.durationMonths) {
       results.sip_calculator = calculateSIP({
@@ -338,23 +367,16 @@ export async function executeTools(
         durationMonths: intentObj.entities.durationMonths,
       });
     } else if (results.goal_analysis && results.goal_analysis.status === 'SUCCESS') {
-        const goalData = results.goal_analysis.data?.goals?.[0];
-        if (goalData?.remainingAmount && goalData?.monthsRemaining) {
-          results.sip_calculator = calculateRequiredSIP({
-            targetAmount: goalData.remainingAmount,
-            annualReturnRate: intentObj.entities.annualReturnRate ?? 12,
-            durationMonths: goalData.monthsRemaining,
-          });
-        }
+      const goalData = results.goal_analysis.data?.goals?.[0];
+      if (goalData?.remainingAmount && goalData?.monthsRemaining) {
+        results.sip_calculator = calculateRequiredSIP({
+          targetAmount: goalData.remainingAmount,
+          annualReturnRate: intentObj.entities.annualReturnRate ?? 12,
+          durationMonths: goalData.monthsRemaining,
+        });
+      }
     }
-    else {
-      results.sip_calculator = {
-        tool: 'sip_calculator',
-        status: 'ERROR',
-        error: 'Could not extract all required parameters (monthly amount, duration).',
-        dataAsOf: new Date().toISOString(),
-      };
-    }
+    // Note: Do NOT emit an ERROR tool result when user asks broad investment advice like "where should I invest?"
   }
 
   console.log(`[AI TOOL EXECUTION] Total tool execution time: ${Date.now() - t0}ms for tools: ${uniqueIntents.join(', ')}`);

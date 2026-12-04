@@ -16,7 +16,7 @@ app.use(
     origin: function (origin, callback) {
       if (
         !origin ||
-        /^http:\/\/(localhost|127\.0\.0\.1)(:(30\d\d|51\d\d))?$/.test(origin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
         origin === env.FRONTEND_URL
       ) {
         callback(null, true);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { getToken } from '../utils/auth';
+import { getToken, setStoredUser } from '../utils/auth';
 import { apiClient } from '../api/client';
 
 interface ProtectedRouteProps {
@@ -16,7 +16,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
     const checkAuth = async () => {
       try {
-        await apiClient.get('/auth/me');
+        const res = await apiClient.get('/auth/me');
+        if (res.data?.user) {
+          setStoredUser(res.data.user);
+        }
         if (isMounted) setIsAuthenticated(true);
       } catch (error: any) {
         if (isMounted) {

@@ -113,6 +113,14 @@ export const investmentApi = {
     const { data } = await apiClient.post('/investments/plans', payload);
     return data.data;
   },
+  updatePlan: async (id: string, payload: Partial<InvestmentPlan>) => {
+    const { data } = await apiClient.patch(`/investments/plans/${id}`, payload);
+    return data.data;
+  },
+  deletePlan: async (id: string) => {
+    const { data } = await apiClient.delete(`/investments/plans/${id}`);
+    return data;
+  },
 
   // ── ML Model Recommendation Endpoints ─────────────────────────────────────
   recommendMutualFunds: async (payload: {

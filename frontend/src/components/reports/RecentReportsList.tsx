@@ -7,7 +7,7 @@ interface Props {
 }
 
 export const RecentReportsList: React.FC<Props> = ({ onOpenPreview }) => {
-  const { snapshot, loading } = useReportContext();
+  const { snapshot, loading, downloadPDF } = useReportContext();
 
   if (loading || !snapshot) {
     return (
@@ -46,7 +46,7 @@ export const RecentReportsList: React.FC<Props> = ({ onOpenPreview }) => {
                   <td style={{ color: 'var(--text-secondary)' }}>{report.date}</td>
                   <td>
                     <button className="recent-action-btn" onClick={onOpenPreview}>VIEW</button>
-                    <button className="recent-action-btn"><Download size={14} style={{ marginBottom: '-2px' }} /></button>
+                    <button className="recent-action-btn" onClick={() => void downloadPDF()} title="Download PDF"><Download size={14} style={{ marginBottom: '-2px' }} /></button>
                   </td>
                 </tr>
               ))}

@@ -10,6 +10,7 @@ router.post('/', GoalController.createGoal);
 router.get('/', GoalController.getGoals);
 router.get('/:id', GoalController.getGoalById);
 router.patch('/:id', GoalController.updateGoal);
+router.post('/:id/contributions', GoalController.addContribution);
 router.delete('/:id', GoalController.deleteGoal);
 
 export default router;

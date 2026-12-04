@@ -391,6 +391,28 @@ export const Savings: React.FC = () => {
           </div>
         </div>
 
+        {/* Month-End Surplus Auto-Saving Notice */}
+        <div className="glass-card anim-fade-up delay-2" style={{ padding: '14px 20px', marginTop: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderLeft: '3px solid var(--accent-gold)', background: 'rgba(212, 175, 55, 0.04)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <span style={{ fontSize: '1.25rem' }}>✨</span>
+            <div>
+              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                AUTOMATIC MONTH-END SURPLUS SAVINGS
+                <span style={{ background: 'rgba(46, 204, 113, 0.15)', color: 'var(--text-positive)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.7rem' }}>ACTIVE</span>
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                Any remaining income after total expenses is automatically calculated and transferred into your savings at month-end.
+              </div>
+            </div>
+          </div>
+          {summary?.thisMonthTotal > 0 && (
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>This Month Saved</div>
+              <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--accent-gold)' }}>+₹{summary.thisMonthTotal.toLocaleString('en-IN')}</div>
+            </div>
+          )}
+        </div>
+
         {/* 3. MAIN CONTENT LAYOUT (70/30) */}
         <div className="dashboard-row-2 anim-fade-up delay-3">
           
@@ -635,7 +657,14 @@ export const Savings: React.FC = () => {
               {savings && savings.length > 0 ? savings.map((saving: any) => (
                 <div key={saving.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px' }}>
                   <div style={{ flex: 1 }}>
-                    <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{saving.name || 'Unnamed Saving'}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{saving.name || 'Unnamed Saving'}</span>
+                      {saving.isAutoSurplus && (
+                        <span style={{ background: 'rgba(212, 175, 55, 0.15)', color: 'var(--accent-gold)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.68rem', fontWeight: 600, letterSpacing: '0.05em' }}>
+                          AUTO-SAVED SURPLUS
+                        </span>
+                      )}
+                    </div>
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '4px' }}>
                       <span style={{ color: 'var(--accent-gold)' }}>{saving.type ? saving.type.charAt(0) + saving.type.slice(1).toLowerCase() : 'Other'}</span> • {new Date(saving.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </div>
